@@ -1,0 +1,17 @@
+{
+  "file": "11678354-palace.mp4",
+  "resolution": "1280x720",
+  "fps": 30.0,
+  "frames": 329,
+  "duration_s": 10.97,
+  "blur_laplacian_mean": 795.9,
+  "blur_laplacian_min": 671.8,
+  "brightness_mean": 128.5,
+  "camera_shift_px_per_frame_mean": 0.55,
+  "camera_shift_px_per_frame_max": 2.04,
+  "camera_total_drift_px": [
+    74.2,
+    43.1
+  ],
+  "camera_static": false
+}
