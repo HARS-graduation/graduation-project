@@ -1,0 +1,302 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://horus.local/api/tracking.schema.json",
+  "title": "HORUS Tracking Data API Contract",
+  "description": "Single-camera and cross-camera person tracking (FR-09, FR-10). Appearance only: no facial recognition and no biometric data.",
+  "type": "object",
+  "properties": {
+    "ingest_request": {
+      "$ref": "#/$defs/TrackingFrameIngest"
+    },
+    "ingest_response": {
+      "$ref": "#/$defs/TrackingIngestResponse"
+    },
+    "latest_frame": {
+      "$ref": "#/$defs/TrackingFrameOut"
+    },
+    "error": {
+      "$ref": "#/$defs/ErrorResponse"
+    }
+  },
+  "required": [
+    "ingest_request",
+    "ingest_response",
+    "latest_frame"
+  ],
+  "x-endpoints": {
+    "ingest": {
+      "method": "POST",
+      "path": "/api/v1/tracking/ingest",
+      "auth": "X-API-Key when INGEST_API_KEY is configured",
+      "request": "#/$defs/TrackingFrameIngest",
+      "response_201": "#/$defs/TrackingIngestResponse",
+      "errors": {
+        "401": "invalid_api_key",
+        "404": "unknown_camera",
+        "422": "validation_error"
+      }
+    },
+    "latest": {
+      "method": "GET",
+      "path": "/api/v1/tracking/{camera_id}/latest",
+      "response_200": "#/$defs/TrackingFrameOut",
+      "errors": {
+        "404": "unknown_camera or tracking_not_found"
+      }
+    }
+  },
+  "$defs": {
+    "TrackedPerson": {
+      "additionalProperties": false,
+      "description": "One person in a tracking frame: appearance only, no face data.",
+      "properties": {
+        "track_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Track Id"
+        },
+        "global_id": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Global Id"
+        },
+        "bbox": {
+          "description": "Bounding box [x1, y1, x2, y2] in pixels. Requires x1, y1 >= 0, x2 > x1, y2 > y1, and coordinates inside frame_width/frame_height when those are provided.",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "title": "Bbox",
+          "type": "array"
+        },
+        "confidence": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "class_name": {
+          "default": "person",
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Class Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "track_id",
+        "bbox",
+        "confidence"
+      ],
+      "title": "TrackedPerson",
+      "type": "object"
+    },
+    "TrackingFrameIngest": {
+      "additionalProperties": false,
+      "description": "One frame of tracking output posted by the AI pipeline.",
+      "properties": {
+        "camera_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Camera Id",
+          "type": "string"
+        },
+        "timestamp": {
+          "description": "Frame time, ISO-8601 with offset; stored as UTC.",
+          "format": "date-time",
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "frame_id": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame Id"
+        },
+        "frame_width": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame Width"
+        },
+        "frame_height": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame Height"
+        },
+        "tracks": {
+          "items": {
+            "$ref": "#/$defs/TrackedPerson"
+          },
+          "title": "Tracks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "camera_id",
+        "timestamp"
+      ],
+      "title": "TrackingFrameIngest",
+      "type": "object"
+    },
+    "TrackingFrameOut": {
+      "properties": {
+        "camera_id": {
+          "title": "Camera Id",
+          "type": "string"
+        },
+        "timestamp": {
+          "format": "date-time",
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "frame_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame Id"
+        },
+        "frame_width": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame Width"
+        },
+        "frame_height": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame Height"
+        },
+        "tracks": {
+          "items": {
+            "$ref": "#/$defs/TrackedPerson"
+          },
+          "title": "Tracks",
+          "type": "array"
+        },
+        "received_at": {
+          "format": "date-time",
+          "title": "Received At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "camera_id",
+        "timestamp",
+        "received_at"
+      ],
+      "title": "TrackingFrameOut",
+      "type": "object"
+    },
+    "TrackingIngestResponse": {
+      "properties": {
+        "status": {
+          "default": "accepted",
+          "title": "Status",
+          "type": "string"
+        },
+        "camera_id": {
+          "title": "Camera Id",
+          "type": "string"
+        },
+        "timestamp": {
+          "format": "date-time",
+          "title": "Timestamp",
+          "type": "string"
+        },
+        "tracks_received": {
+          "title": "Tracks Received",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "camera_id",
+        "timestamp",
+        "tracks_received"
+      ],
+      "title": "TrackingIngestResponse",
+      "type": "object"
+    },
+    "ErrorResponse": {
+      "title": "ErrorResponse",
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "details": {}
+          },
+          "required": [
+            "code",
+            "message"
+          ]
+        }
+      },
+      "required": [
+        "error"
+      ]
+    }
+  }
+}

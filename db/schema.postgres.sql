@@ -258,6 +258,36 @@ COMMENT ON COLUMN alerts.status IS
     'new -> confirmed | dismissed. Final; re-opening is a new audited action, not an UPDATE.';
 
 -- ---------------------------------------------------------------------
+-- 5b. Tracking frames (FR-09 / FR-10)
+--     One row per ingested frame per camera. The raw tracks stay in jsonb so
+--     the contract can grow without a migration; the count is denormalised
+--     for the dashboard. Appearance only - no faces, no names.
+--     At > 50M rows, partition by month on observed_at.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS tracking_frames (
+    frame_uid    bigserial PRIMARY KEY,
+    camera_id    text NOT NULL REFERENCES cameras(camera_id) ON DELETE CASCADE,
+    frame_id     bigint CHECK (frame_id IS NULL OR frame_id >= 0),
+    observed_at  timestamptz NOT NULL,
+    frame_width  integer CHECK (frame_width IS NULL OR frame_width > 0),
+    frame_height integer CHECK (frame_height IS NULL OR frame_height > 0),
+    tracks_count integer NOT NULL DEFAULT 0 CHECK (tracks_count >= 0),
+    tracks       jsonb NOT NULL DEFAULT '[]'::jsonb,
+    received_at  timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT tracking_frames_observed_not_after_receipt CHECK (
+        observed_at <= received_at + interval '10 minutes'
+    )
+);
+
+CREATE INDEX IF NOT EXISTS tracking_frames_camera_time_idx
+    ON tracking_frames (camera_id, observed_at DESC);
+
+COMMENT ON COLUMN tracking_frames.tracks IS
+    'Array of {track_id, global_id, bbox, confidence, class_name}. Validated by the API before insert.';
+COMMENT ON COLUMN tracking_frames.frame_id IS
+    'Frame counter reported by the AI pipeline. Not unique across cameras.';
+
+-- ---------------------------------------------------------------------
 -- 6. Alert actions (append-only)
 --    Two jobs at once:
 --      a) audit trail: who decided what, when, with which note

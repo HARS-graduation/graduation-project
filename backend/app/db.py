@@ -70,6 +70,21 @@ CREATE INDEX IF NOT EXISTS alerts_global_id_idx
     ON alerts (global_id, occurred_at)
     WHERE global_id IS NOT NULL;
 
+CREATE TABLE IF NOT EXISTS tracking_frames (
+    frame_uid    INTEGER PRIMARY KEY AUTOINCREMENT,
+    camera_id    TEXT NOT NULL REFERENCES cameras(camera_id) ON DELETE CASCADE,
+    frame_id     INTEGER,
+    observed_at  TEXT NOT NULL,
+    frame_width  INTEGER,
+    frame_height INTEGER,
+    tracks_count INTEGER NOT NULL DEFAULT 0,
+    tracks       TEXT NOT NULL DEFAULT '[]',
+    received_at  TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS tracking_frames_camera_time_idx
+    ON tracking_frames (camera_id, observed_at DESC);
+
 CREATE TABLE IF NOT EXISTS alert_actions (
     action_id     INTEGER PRIMARY KEY AUTOINCREMENT,
     event_id      TEXT NOT NULL REFERENCES alerts(event_id) ON DELETE CASCADE,

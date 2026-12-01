@@ -11,7 +11,7 @@ import sqlite3
 from datetime import datetime, timezone
 from typing import Any
 
-from .schemas import AlertCreate, CameraCreate
+from .schemas import AlertCreate, CameraCreate, TrackingFrameIngest
 
 
 class UnknownCamera(Exception):
@@ -295,3 +295,59 @@ def get_camera(conn: sqlite3.Connection, camera_id: str) -> dict[str, Any] | Non
 def list_cameras(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     rows = conn.execute("SELECT * FROM cameras ORDER BY camera_id").fetchall()
     return [camera_to_dict(row) for row in rows]
+
+
+def tracking_frame_to_dict(row: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "camera_id": row["camera_id"],
+        "timestamp": _parse(row["observed_at"]),
+        "frame_id": row["frame_id"],
+        "frame_width": row["frame_width"],
+        "frame_height": row["frame_height"],
+        "tracks": json.loads(row["tracks"]),
+        "received_at": _parse(row["received_at"]),
+    }
+
+
+def insert_tracking_frame(
+    conn: sqlite3.Connection,
+    frame: TrackingFrameIngest,
+    received_at: datetime,
+) -> None:
+    conn.execute(
+        """
+        INSERT INTO tracking_frames (
+            camera_id, frame_id, observed_at, frame_width, frame_height,
+            tracks_count, tracks, received_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            frame.camera_id,
+            frame.frame_id,
+            _iso(frame.timestamp),
+            frame.frame_width,
+            frame.frame_height,
+            len(frame.tracks),
+            json.dumps(
+                [track.model_dump(mode="json") for track in frame.tracks],
+                ensure_ascii=False,
+            ),
+            _iso(received_at),
+        ),
+    )
+    conn.commit()
+
+
+def get_latest_tracking_frame(
+    conn: sqlite3.Connection, camera_id: str
+) -> dict[str, Any] | None:
+    row = conn.execute(
+        """
+        SELECT * FROM tracking_frames
+         WHERE camera_id = ?
+         ORDER BY observed_at DESC, frame_uid DESC
+         LIMIT 1
+        """,
+        (camera_id,),
+    ).fetchone()
+    return tracking_frame_to_dict(row) if row else None

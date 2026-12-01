@@ -1,4 +1,4 @@
-# API contract - Sprint 1 (alerts & cameras)
+# API contract - Sprint 1 (alerts, cameras & tracking)
 
 **Base URL (local):** `http://127.0.0.1:8000`
 **Version:** `0.1.0-sprint1` | **Prefix:** `/api/v1`
@@ -18,7 +18,7 @@ type or status code is a breaking change and must be agreed by the team first.
 | Timestamps | ISO-8601 **with offset**, UTC preferred (`2026-10-27T14:32:10.123Z`). Naive timestamps are rejected. Responses are always UTC and end in `Z`. |
 | Precision | Milliseconds are enough; the DB keeps microseconds. |
 | `confidence` | Float in `[0.0, 1.0]` with 3 decimals. **Not** a percentage. Rule-based events send `1.0`. |
-| IDs | `event_id` and `camera_id` are the only identifiers clients need. `global_id` and `track_id` are optional strings. |
+| IDs | For alerts, `event_id` and `camera_id` are the only identifiers clients need; `global_id` and `track_id` are optional strings. Tracking uses a required local `track_id` (int or string) plus an optional `global_id`. |
 | Idempotency | `event_id` is the idempotency key. Re-posting the same event returns `200` with `duplicate: true` and changes nothing. |
 | Casing | `snake_case` everywhere (matches Python, PostgreSQL and the AI team's code). |
 | Time zone | All stored and returned times are UTC. The dashboard converts to local time. |
@@ -289,7 +289,110 @@ POST /api/v1/cameras
 `site_id` is set by the server (default `BUC-MAIN`) until the multi-site UI exists;
 the client does not send it yet.
 
-## 9. Meta
+## 9. Tracking data (FR-09 / FR-10)
+
+Appearance-only tracking: bounding boxes and temporary IDs. There is no facial
+recognition, no name and no biometric template anywhere in this contract.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/api/v1/tracking/ingest` | The AI pipeline posts one validated frame |
+| `GET` | `/api/v1/tracking/{camera_id}/latest` | Dashboard/WebSocket bootstrap: last frame for one camera |
+
+The standalone contract is `api/tracking.schema.json`, generated from the same
+Pydantic models by `scripts/export_tracking_schema.py`. Tracking validation errors
+return **`422`**; the alert endpoints keep `400` (see section 4).
+
+### Request body
+
+| Field | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `camera_id` | string <= 64 | yes | Must exist in `cameras`; otherwise `404 unknown_camera` |
+| `timestamp` | ISO-8601 with offset | yes | Normalised to UTC; naive or unparseable values -> `422` |
+| `frame_id` | int >= 0 | no | Frame counter reported by the AI pipeline |
+| `frame_width` | int > 0 | no | When present, every box must fit inside the width |
+| `frame_height` | int > 0 | no | When present, every box must fit inside the height |
+| `tracks` | array of objects | no | Default `[]`, one object per person |
+
+Each object in `tracks`:
+
+| Field | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `track_id` | int or string | yes | ByteTrack ID, unique only inside one camera and time window |
+| `global_id` | string <= 64 or `null` | no | Temporary cross-camera ID from re-identification |
+| `bbox` | array of 4 numbers | yes | `[x1, y1, x2, y2]` in pixels; `x1,y1 >= 0`, `x2 > x1`, `y2 > y1` |
+| `confidence` | float in `[0.0, 1.0]` | yes | Person detection confidence |
+| `class_name` | string <= 64 | no | Default `"person"` |
+
+### Example request
+
+```json
+POST /api/v1/tracking/ingest
+{
+  "camera_id": "CAM-001",
+  "timestamp": "2026-10-27T14:32:10.123Z",
+  "frame_id": 1542,
+  "frame_width": 1920,
+  "frame_height": 1080,
+  "tracks": [
+    {
+      "track_id": 7,
+      "global_id": "GID-000001",
+      "bbox": [412.5, 188.0, 530.0, 702.0],
+      "confidence": 0.93,
+      "class_name": "person"
+    }
+  ]
+}
+```
+
+### `201 Created`
+
+```json
+{
+  "status": "accepted",
+  "camera_id": "CAM-001",
+  "timestamp": "2026-10-27T14:32:10.123000Z",
+  "tracks_received": 1
+}
+```
+
+The frame is written to `tracking_frames` and cached in memory per camera, so the
+WebSocket layer (Sprint 2) can read it without a database round trip.
+
+### `GET /api/v1/tracking/{camera_id}/latest`
+
+Returns the newest validated frame for the camera, or the one in memory when it
+is newer than the database copy.
+
+```json
+{
+  "camera_id": "CAM-001",
+  "timestamp": "2026-10-27T14:32:10.123000Z",
+  "frame_id": 1542,
+  "frame_width": 1920,
+  "frame_height": 1080,
+  "tracks": [
+    {
+      "track_id": 7,
+      "global_id": "GID-000001",
+      "bbox": [412.5, 188.0, 530.0, 702.0],
+      "confidence": 0.93,
+      "class_name": "person"
+    }
+  ],
+  "received_at": "2026-10-27T14:32:10.350000Z"
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| `401` | `invalid_api_key` | `X-API-Key` missing or wrong while `INGEST_API_KEY` is set |
+| `404` | `unknown_camera` | `camera_id` is not registered or is disabled |
+| `404` | `tracking_not_found` | Camera exists but no frame has been ingested yet |
+| `422` | `validation_error` | Invalid bbox, confidence, missing field or naive timestamp |
+
+## 10. Meta
 
 | Method | Path | Returns |
 | --- | --- | --- |
@@ -297,7 +400,7 @@ the client does not send it yet.
 | `GET` | `/` | Service banner + endpoint list |
 | `GET` | `/docs` | Swagger UI (interactive) |
 
-## 10. curl examples
+## 11. curl examples
 
 ```bash
 # 1. Post an alert
@@ -318,9 +421,18 @@ curl -X PATCH http://127.0.0.1:8000/api/v1/alerts/8f14e45f-ceea-4a67-9d2b-1b7c1e
 curl -X POST http://127.0.0.1:8000/api/v1/alerts \
   -H "Content-Type: application/json" \
   -d @api/samples/create_alert_camera_frozen.json
+
+# 5. Post a tracking frame
+curl -X POST http://127.0.0.1:8000/api/v1/tracking/ingest \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: local-dev-key" \
+  -d @api/samples/tracking_ingest_request.json
+
+# 6. Latest tracking frame for a camera
+curl http://127.0.0.1:8000/api/v1/tracking/CAM-001/latest
 ```
 
-## 11. Deliberately out of scope for Sprint 1
+## 12. Deliberately out of scope for Sprint 1
 
 | Not included | Planned |
 | --- | --- |

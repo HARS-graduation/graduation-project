@@ -36,6 +36,9 @@ from .schemas import (
     CameraCreate,
     CameraOut,
     EventType,
+    TrackingFrameIngest,
+    TrackingFrameOut,
+    TrackingIngestResponse,
 )
 
 logger = logging.getLogger("alerts.api")
@@ -90,10 +93,9 @@ def build_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = settings
+    tracking_state: dict[str, dict[str, Any]] = {}
 
     # Strip the auto-generated 422 validation responses from OpenAPI; we use 400 instead.
-    _orig_openapi = app.openapi
-
     def _custom_openapi():
         if app.openapi_schema:
             return app.openapi_schema
@@ -103,7 +105,9 @@ def build_app(settings: Settings | None = None) -> FastAPI:
             description=app.description,
             routes=app.routes,
         )
-        for path_item in openapi_schema.get("paths", {}).values():
+        for path, path_item in openapi_schema.get("paths", {}).items():
+            if path.startswith("/api/v1/tracking"):
+                continue
             for operation in path_item.values():
                 if isinstance(operation, dict):
                     operation.get("responses", {}).pop("422", None)
@@ -129,7 +133,7 @@ def build_app(settings: Settings | None = None) -> FastAPI:
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(
-        _: Request, exc: RequestValidationError
+        request: Request, exc: RequestValidationError
     ) -> JSONResponse:
         details = [
             {
@@ -138,8 +142,11 @@ def build_app(settings: Settings | None = None) -> FastAPI:
             }
             for error in exc.errors()
         ]
+        status_code = (
+            422 if request.url.path.startswith("/api/v1/tracking") else 400
+        )
         return JSONResponse(
-            status_code=400,
+            status_code=status_code,
             content=error_body(
                 "validation_error", "Request validation failed.", details
             ),
@@ -175,6 +182,8 @@ def build_app(settings: Settings | None = None) -> FastAPI:
                 "GET /api/v1/alerts",
                 "GET /api/v1/alerts/{event_id}",
                 "PATCH /api/v1/alerts/{event_id}/status",
+                "POST /api/v1/tracking/ingest",
+                "GET /api/v1/tracking/{camera_id}/latest",
                 "GET /api/v1/cameras",
                 "POST /api/v1/cameras",
                 "GET /health",
@@ -322,6 +331,89 @@ def build_app(settings: Settings | None = None) -> FastAPI:
                 {"current": exc.current, "requested": exc.requested},
             )
         return AlertOut(**alert)
+
+    @app.post(
+        "/api/v1/tracking/ingest",
+        tags=["tracking"],
+        status_code=201,
+        response_model=TrackingIngestResponse,
+        dependencies=[Depends(require_ingest_key)],
+        summary="Ingest one tracking frame from the AI pipeline",
+        responses={
+            404: {"description": "camera_id is not registered or is disabled."},
+            422: {"description": "Frame payload failed validation."},
+        },
+    )
+    def ingest_tracking_frame(
+        payload: TrackingFrameIngest,
+        conn=Depends(get_conn),
+    ) -> TrackingIngestResponse:
+        camera = repo.get_camera(conn, payload.camera_id)
+        if camera is None or not camera["is_active"]:
+            raise ApiError(
+                status_code=404,
+                code="unknown_camera",
+                message=(
+                    f"Camera '{payload.camera_id}' is not registered or is disabled. "
+                    "Register it with POST /api/v1/cameras first."
+                ),
+                details={"camera_id": payload.camera_id},
+            )
+
+        received_at = utc_now()
+        repo.insert_tracking_frame(conn, payload, received_at)
+        current = tracking_state.get(payload.camera_id)
+        if current is None or payload.timestamp >= current["timestamp"]:
+            tracking_state[payload.camera_id] = {
+                "camera_id": payload.camera_id,
+                "timestamp": payload.timestamp,
+                "frame_id": payload.frame_id,
+                "frame_width": payload.frame_width,
+                "frame_height": payload.frame_height,
+                "tracks": [
+                    track.model_dump(mode="json") for track in payload.tracks
+                ],
+                "received_at": received_at,
+            }
+        return TrackingIngestResponse(
+            status="accepted",
+            camera_id=payload.camera_id,
+            timestamp=payload.timestamp,
+            tracks_received=len(payload.tracks),
+        )
+
+    @app.get(
+        "/api/v1/tracking/{camera_id}/latest",
+        tags=["tracking"],
+        response_model=TrackingFrameOut,
+        summary="Latest validated tracking frame for one camera",
+        responses={
+            404: {"description": "Unknown camera or no frame received yet."}
+        },
+    )
+    def latest_tracking_frame(
+        camera_id: str, conn=Depends(get_conn)
+    ) -> TrackingFrameOut:
+        camera = repo.get_camera(conn, camera_id)
+        if camera is None:
+            raise ApiError(
+                status_code=404,
+                code="unknown_camera",
+                message=f"Camera '{camera_id}' is not registered.",
+                details={"camera_id": camera_id},
+            )
+
+        frame = tracking_state.get(camera_id)
+        if frame is None:
+            frame = repo.get_latest_tracking_frame(conn, camera_id)
+        if frame is None:
+            raise ApiError(
+                status_code=404,
+                code="tracking_not_found",
+                message=f"No tracking frame stored for camera '{camera_id}' yet.",
+                details={"camera_id": camera_id},
+            )
+        return TrackingFrameOut(**frame)
 
     @app.get(
         "/api/v1/cameras",
