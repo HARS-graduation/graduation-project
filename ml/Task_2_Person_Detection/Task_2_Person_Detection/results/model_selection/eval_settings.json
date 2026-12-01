@@ -1,8 +1,0 @@
-{
-  "video": "palace.mp4",
-  "gt_boxes_evaluated": 3889,
-  "gt_boxes_total": 3889,
-  "min_height": 80.0,
-  "imgsz": 640,
-  "iou_thr": 0.5
-}
