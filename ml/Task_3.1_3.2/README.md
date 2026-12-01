@@ -1,4 +1,4 @@
-# Task 3.1 & 3.2 — Single-Camera Tracking and Lifecycle Management
+# Task 3— Single-Camera Tracking and Lifecycle Management
 
 **Owner:** Rana  
 **Depends on:** Task 1.3 (Mahmoud)  
