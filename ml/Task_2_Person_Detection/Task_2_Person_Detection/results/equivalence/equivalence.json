@@ -1,0 +1,14 @@
+{
+  "model": "yolo11m.pt",
+  "tracker": "botsort_noreid_90.yaml",
+  "conf": 0.25,
+  "rows_A": 3565,
+  "rows_B": 3565,
+  "matched_rows": 3565,
+  "only_in_A": 0,
+  "only_in_B": 0,
+  "max_box_diff_px": 0.0,
+  "unique_ids_A": 44,
+  "unique_ids_B": 44,
+  "identical": true
+}
