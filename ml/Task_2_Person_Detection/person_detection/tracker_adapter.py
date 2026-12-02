@@ -57,10 +57,12 @@ class PersonTracker:
         cfg = IterableSimpleNamespace(**YAML.load(str(tracker_yaml)))
         if cfg.tracker_type not in TRACKER_MAP:
             raise ValueError(f"Unsupported tracker_type {cfg.tracker_type!r}")
-        if getattr(cfg, "with_reid", False):
-            # Native ReID ("model: auto") reads features from inside the YOLO
-            # network, which a decoupled detector cannot provide.
-            raise ValueError("with_reid=True is not supported by the decoupled adapter (baseline uses no ReID)")
+        if getattr(cfg, "with_reid", False) and str(getattr(cfg, "model", "auto")) == "auto":
+            # "model: auto" reads features from inside the YOLO detector network,
+            # which a decoupled detector cannot provide. A dedicated ReID model
+            # (e.g. "yolo26s-reid.onnx") works: it embeds the person crops itself.
+            raise ValueError("with_reid with model 'auto' is not supported; set model to a ReID model, "
+                             "e.g. yolo26s-reid.onnx")
         self.cfg = cfg
         # Built exactly like ultralytics.trackers.track.on_predict_start does it.
         # Note: in this Ultralytics version track_buffer is counted in frames.

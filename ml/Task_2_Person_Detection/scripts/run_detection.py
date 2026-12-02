@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from person_detection import VideoSource  # noqa: E402
+from person_detection.adaptive import auto_imgsz, probe_video  # noqa: E402
 from person_detection.detector import DetectorConfig, PersonDetector  # noqa: E402
 
 
@@ -54,6 +55,7 @@ def main(argv=None):
     ap.add_argument("--max-frames", type=int, default=None)
     ap.add_argument("--preview", action="store_true", help="write preview.mp4")
     ap.add_argument("--display-conf", type=float, default=0.25, help="only for drawing the preview")
+    ap.add_argument("--imgsz", default="auto", help="'auto' (default, follows the video size) or a number")
     args = ap.parse_args(argv)
 
     import yaml
@@ -65,6 +67,11 @@ def main(argv=None):
     if args.conf is not None:
         cfg.conf = args.conf
     vcfg = cfg_all.get("video", {})
+    if str(args.imgsz) == "auto":
+        w, h, _ = probe_video(args.source)
+        cfg.imgsz = auto_imgsz(w, h)
+    else:
+        cfg.imgsz = int(args.imgsz)
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

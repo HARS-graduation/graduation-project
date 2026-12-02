@@ -35,6 +35,7 @@ DEFAULT_TRACKER = ROOT.parent / "Task_1.3" / "botsort_noreid_90.yaml"
 
 from person_detection import VideoSource  # noqa: E402
 from person_detection.detector import DetectorConfig, PersonDetector  # noqa: E402
+from person_detection.adaptive import DEFAULT_TRACK_BUFFER_SEC, auto_imgsz, probe_video, tracker_yaml_for  # noqa: E402
 from person_detection.tracker_adapter import PersonTracker  # noqa: E402
 
 FONT = cv2.FONT_HERSHEY_SIMPLEX
@@ -78,13 +79,21 @@ def main(argv=None):
     ap.add_argument("--config", default=str(ROOT / "configs" / "detector.yaml"))
     ap.add_argument("--tracker", default=str(DEFAULT_TRACKER))
     ap.add_argument("--max-frames", type=int, default=None)
+    ap.add_argument("--imgsz", default="auto", help="'auto' (default, follows the video size) or a number")
+    ap.add_argument("--track-buffer-sec", default=str(DEFAULT_TRACK_BUFFER_SEC),
+                    help="seconds to keep lost tracks (default 3), or 'yaml' to use the YAML frame count")
     args = ap.parse_args(argv)
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     cfg = DetectorConfig.from_yaml(args.config)
+    src_w, src_h, src_fps = probe_video(args.source)
+    cfg.imgsz = auto_imgsz(src_w, src_h) if str(args.imgsz) == "auto" else int(args.imgsz)
+    tracker_yaml = Path(args.tracker)
+    if str(args.track_buffer_sec).lower() != "yaml":
+        tracker_yaml = tracker_yaml_for(tracker_yaml, float(args.track_buffer_sec), src_fps, out)
     detector = PersonDetector(cfg)
-    tracker = PersonTracker(args.tracker)
+    tracker = PersonTracker(tracker_yaml)
     title = f"HARS | Person Detection ({Path(cfg.model).stem.upper()}) + Tracking (BoT-SORT)"
 
     rows, trails, seen = [], {}, set()
@@ -109,7 +118,8 @@ def main(argv=None):
 
     pd.DataFrame(rows, columns=["frame", "id", "x", "y", "w", "h", "conf"]).to_csv(out / "tracks.csv", index=False)
     summary = {"source": str(args.source), "frames": n_frames, "unique_ids": len(seen),
-               "track_rows": len(rows), "detector": cfg.to_dict(), "tracker": Path(args.tracker).name,
+               "track_rows": len(rows), "detector": cfg.to_dict(), "tracker": tracker_yaml.name,
+               "track_buffer_frames": int(tracker.cfg.track_buffer), "source_size": [src_w, src_h], "source_fps": src_fps,
                "device": detector.device, "fps_end_to_end": round(n_frames / wall, 2)}
     json.dump(summary, open(out / "summary.json", "w"), indent=2)
 
