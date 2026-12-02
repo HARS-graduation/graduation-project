@@ -1,6 +1,0 @@
-{
-  "model": "yolo11m.pt",
-  "tracker": "botsort_noreid_90.yaml",
-  "min_height": 80.0,
-  "gt_boxes": 3889
-}
