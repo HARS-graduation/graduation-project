@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-02",
+  "backend": "branch backend @ f050ee2 (Mohamed Gehad, Tasks 4.1-4.7), uvicorn on localhost, SQLite",
+  "full_run": {
+    "command": "python scripts/run_pipeline.py --source palace.mp4 --camera-id CAM-PALACE --out results/final_pipeline --post http://127.0.0.1:8000 --ensure-camera --video --recording-start 2026-12-02T10:00:00Z",
+    "frames_sent": 329,
+    "frames_accepted": 329,
+    "frames_rejected": 0,
+    "GET /api/v1/tracking/CAM-PALACE/latest": {"frame_id": 329, "tracks": 8, "timestamp": "2026-12-02T10:00:10.933000Z"}
+  },
+  "websocket_run": {
+    "command": "same, --max-frames 60, with a client subscribed to /api/v1/ws/tracking/CAM-PALACE before the run",
+    "frames_posted": 60,
+    "ws_messages_received": 61,
+    "note": "1 = latest stored frame sent on connect (reconnect recovery), then the 60 live frames in order"
+  },
+  "observed_backend_behaviour": "a WebSocket client that connects before the camera is registered is closed with code 4404 unknown_camera"
+}
