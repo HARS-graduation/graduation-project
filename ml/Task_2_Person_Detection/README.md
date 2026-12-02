@@ -151,6 +151,9 @@ pip install -r requirements.txt
 python scripts/run_detection.py --source palace.mp4 --out results/run_palace --preview
 python scripts/run_detection.py --source rtsp://localhost:8554/cam1 --out results/live --max-frames 300
 
+# detection + tracking demo video (IDs and trails)
+python scripts/run_tracking_demo.py --source palace.mp4 --out results/demo
+
 # 2.1 model selection, 2.4 threshold experiment, 2.4 equivalence check
 python scripts/select_model.py --video palace.mp4 --gt palace/gt/gt.txt --out results/model_selection
 python scripts/threshold_experiment.py --video palace.mp4 --gt palace/gt/gt.txt --out results/threshold_experiment
@@ -160,7 +163,7 @@ python -m pytest tests -q
 ```
 `gt.txt` is in `../task1.2_package.zip`.
 
-**Colab:** open `Run_Task_2_Colab.ipynb`, select a T4 GPU runtime and run the cells in order. It clones the repo, asks for the zip of this folder and `palace.mp4`, runs the tests and the detector, shows the preview video, and can re-run all experiments on the GPU.
+**Colab:** open [`Run_Task_2_Colab.ipynb` in Colab](https://colab.research.google.com/github/HARS-graduation/graduation-project/blob/main/ml/Task_2_Person_Detection/Run_Task_2_Colab.ipynb), select a T4 GPU runtime and run the cells in order. It clones the repo, asks only for `palace.mp4`, runs the tests, the detector and the detection + tracking demo, shows both videos, and can re-run all experiments on the GPU.
 
 ## 8. Files
 
@@ -172,7 +175,7 @@ python -m pytest tests -q
 | `person_detection/tracker_adapter.py` | 2.4 detector → BoT-SORT |
 | `person_detection/metrics.py`, `track_metrics.py` | Detection (AP50, P/R/F1) and tracking (motmetrics) evaluation |
 | `configs/detector.yaml` | All detector / video settings |
-| `scripts/` | `run_detection.py`, `select_model.py`, `threshold_experiment.py`, `check_equivalence.py` |
+| `scripts/` | `run_detection.py`, `run_tracking_demo.py`, `select_model.py`, `threshold_experiment.py`, `check_equivalence.py` |
 | `tests/test_person_detection.py` | 16 unit tests |
 | `Run_Task_2_Colab.ipynb` | Run and review everything in Colab (T4) |
 | `results/model_selection/` | 2.1 tables and PR curves |
