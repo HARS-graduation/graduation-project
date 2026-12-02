@@ -82,6 +82,7 @@ def main() -> None:
                     "401": "invalid_api_key",
                     "404": "unknown_camera",
                     "422": "validation_error",
+                    "503": "database_unavailable",
                 },
             },
             "latest": {
@@ -90,6 +91,39 @@ def main() -> None:
                 "response_200": "#/$defs/TrackingFrameOut",
                 "errors": {
                     "404": "unknown_camera or tracking_not_found",
+                    "503": "database_unavailable",
+                },
+            },
+            "websocket": {
+                "protocol": "WebSocket",
+                "path": "/api/v1/ws/tracking/{camera_id}",
+                "initial_message": "#/$defs/TrackingFrameOut",
+                "message": "#/$defs/TrackingFrameOut",
+                "client_messages": {
+                    "ping": {
+                        "case_insensitive": True,
+                        "trimmed": True,
+                        "reply": {"type": "pong"},
+                    },
+                    "unsupported": {
+                        "reply": {
+                            "error": {
+                                "code": "unsupported_message",
+                                "message": (
+                                    "Send 'ping' for heartbeat; "
+                                    "tracking frames are server-pushed."
+                                ),
+                            }
+                        }
+                    },
+                },
+                "reconnect": (
+                    "A new connection receives the latest cached "
+                    "TrackingFrameOut immediately when one exists."
+                ),
+                "close_codes": {
+                    "1000": "normal closure",
+                    "4404": "unknown_camera",
                 },
             },
         },

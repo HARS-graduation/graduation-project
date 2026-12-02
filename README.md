@@ -3,10 +3,11 @@
 Part of the graduation project *Cloud Surveillance and Smart Security Platform
 (College Scope)*.
 
-**Current stage: database design.** The schema, the ER diagram and the design
-document are the deliverables for 28 October. The API in `backend/` is an earlier
-spike kept for reference; it will be rebuilt against this schema once the design
-is signed off.
+**Current stage: database design plus backend slice.** The schema, the ER diagram
+and the design document are the database deliverables. The FastAPI service in
+`backend/` implements the camera, alert, tracking and WebSocket contract against
+SQLite for local demos; the production PostgreSQL schema is designed and
+validated separately.
 
 ## Deliverables
 
@@ -17,7 +18,8 @@ is signed off.
 | ER diagram | [`docs/er-diagram.md`](docs/er-diagram.md), [`docs/diagrams/er-core.png`](docs/diagrams/er-core.png) |
 | Executable schema | [`db/schema.postgres.sql`](db/schema.postgres.sql) |
 | Phase-2 schema (additive) | [`db/schema.phase2.postgres.sql`](db/schema.phase2.postgres.sql) |
-| API contract + examples | [`docs/api-contract.md`](docs/api-contract.md), [`api/openapi.json`](api/openapi.json), [`api/samples/`](api/samples) |
+| Backend guide | [`docs/backend-guide.md`](docs/backend-guide.md) |
+| API contract + examples | [`docs/api-contract.md`](docs/api-contract.md), [`api/openapi.json`](api/openapi.json), [`api/tracking.schema.json`](api/tracking.schema.json), [`api/samples/`](api/samples) |
 | Schema validation | [`scripts/validate_schema.py`](scripts/validate_schema.py) - 21 checks |
 | **One-file overview (PDF)** | [`docs/deliverables/design-overview.pdf`](docs/deliverables/design-overview.pdf) - file tree + per-file details |
 
@@ -79,20 +81,40 @@ Reads `db/schema.dbml`, removes the enum boxes (listed in the document instead)
 and writes `docs/diagrams/er-core.svg` and `.png`. The DBML also pastes directly
 into <https://dbdiagram.io> for an interactive version.
 
-## The API spike (parked)
+## Backend (FastAPI)
 
-`backend/` contains a working FastAPI slice with 17 tests that was written before
-the design was refined. It is useful as evidence of the ingestion contract, but it
-is **not** the implementation we will keep: it uses SQLite and predates `sites`,
-the write functions and the stricter decision rules. It will be rebuilt on
-PostgreSQL once the schema is approved.
+`backend/` contains the working FastAPI service: camera registry, alert ingestion
+and decisions, tracking-frame ingestion, latest-frame retrieval and WebSocket
+streaming, with SQLite storage for local demos.
+
+The complete guide is in [`docs/backend-guide.md`](docs/backend-guide.md). The
+canonical request, response and WebSocket contract is in
+[`docs/api-contract.md`](docs/api-contract.md), and the generated documents are
+[`api/openapi.json`](api/openapi.json) and
+[`api/tracking.schema.json`](api/tracking.schema.json).
+
+Quick start:
 
 ```powershell
 cd graduation-project
 python -m pip install -r requirements.txt
 cd backend
+$env:INGEST_API_KEY = "local-dev-secret"
 uvicorn app.main:app --reload --port 8000   # Swagger at /docs
-python -m pytest                            # 17 passed
+```
+
+Replay the AI tracking sample in a second terminal:
+
+```powershell
+cd graduation-project
+python scripts/stream_ai_tracking.py --input api/samples/final_tracking_output.jsonl --api-key local-dev-secret --ensure-camera
+```
+
+Run the backend test suite:
+
+```powershell
+cd graduation-project/backend
+python -m pytest -o addopts="" --tb=short   # 77 passed
 ```
 
 ## Layout
@@ -110,12 +132,13 @@ graduation-project/
     diagrams/er-core.png|svg     rendered ER
     team-agreement.md            event contract to sign off
     api-contract.md              endpoint contract + examples
+    backend-guide.md             complete backend setup, API and integration guide
     sprint1-report.md            sprint summary
   scripts/
     validate_schema.py           21 assertions on a real PostgreSQL
     render_er.py                 regenerates the diagram from the DBML
-  backend/                       parked Sprint-1 API spike (SQLite)
-  api/                           OpenAPI export + request/response samples
+  backend/                       FastAPI service (SQLite for local demos)
+  api/                           OpenAPI export, tracking schema + samples
 ```
 
 ## Scope boundaries

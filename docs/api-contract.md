@@ -81,6 +81,7 @@ Every non-2xx response has this shape, so the dashboard can branch on `code`:
 | `camera_already_exists` | 409 | Duplicate `camera_id` |
 | `not_found` / `method_not_allowed` | 404 / 405 | Unknown route or verb |
 | `internal_error` | 500 | Unexpected failure (logged with a stack trace) |
+| `database_unavailable` | 503 | Database operational error; the client should retry with backoff |
 
 > Why `400` and not `422` for an unknown camera? The request targets the *alerts
 > collection*, which exists. The **body** references a camera that cannot be
@@ -391,6 +392,118 @@ is newer than the database copy.
 | `404` | `unknown_camera` | `camera_id` is not registered or is disabled |
 | `404` | `tracking_not_found` | Camera exists but no frame has been ingested yet |
 | `422` | `validation_error` | Invalid bbox, confidence, missing field or naive timestamp |
+| `503` | `database_unavailable` | Database operational error; retry the request with backoff |
+
+### `WS /api/v1/ws/tracking/{camera_id}` - live frames
+
+WebSocket endpoint for the dashboard live view and the WebSocket bootstrap.
+
+| Topic | Rule |
+| --- | --- |
+| Protocol | `WS /api/v1/ws/tracking/{camera_id}` (no `X-API-Key`; same read model as `GET .../latest`) |
+| Initial message | On a valid camera, the server sends the latest `TrackingFrameOut` immediately if one exists |
+| Live messages | Every accepted ingest that replaces the latest frame is pushed to all subscribers of that camera as one JSON text message |
+| Heartbeat | Client sends `ping` (trimmed, case-insensitive); the server replies with `{"type": "pong"}` |
+| Unsupported message | Any other text or binary payload gets the structured `unsupported_message` error; the socket stays open |
+| Reconnect | A new connection immediately receives the latest cached `TrackingFrameOut` when one exists |
+| Out-of-order frames | Stored but not pushed; they do not replace the latest frame |
+| Isolation | Messages are only delivered to subscribers of the same `camera_id` |
+| Client close | The server unregisters the socket with no side effects |
+
+Each tracking push has exactly the `TrackingFrameOut` shape shown above;
+heartbeat and error replies use the separate shapes below. Close codes:
+
+| Code | Reason | When |
+| --- | --- | --- |
+| `1000` | - | Normal client or server close |
+| `4404` | `unknown_camera` | `camera_id` is not registered; the server accepts then closes immediately |
+
+Heartbeat and error replies are ordinary JSON text messages:
+
+```json
+{"type": "pong"}
+```
+
+```json
+{
+  "error": {
+    "code": "unsupported_message",
+    "message": "Send 'ping' for heartbeat; tracking frames are server-pushed."
+  }
+}
+```
+
+The socket remains open after the `unsupported_message` reply, so the client can
+send `ping` again or keep receiving live frames. On a reconnect, the server sends
+the newest cached frame before any new live frame, which lets the dashboard
+recover its state without calling `GET /api/v1/tracking/{camera_id}/latest`.
+
+```javascript
+const ws = new WebSocket("ws://127.0.0.1:8000/api/v1/ws/tracking/CAM-001");
+ws.onopen = () => ws.send("ping");
+ws.onmessage = (event) => {
+  const message = JSON.parse(event.data);
+  if (message.type === "pong") {
+    console.log("heartbeat");
+    return;
+  }
+  console.log(message.frame_id, message.tracks.length);
+};
+```
+
+### AI pipeline integration (BE-7)
+
+The AI team's `TrackingJSONFormatter` writes `final_tracking_output.jsonl`. Each
+line is one complete frame and already has the body shape accepted by
+`POST /api/v1/tracking/ingest`:
+
+```json
+{"camera_id": "CAM-001", "timestamp": "2026-12-02T00:01:44.221Z", "frame_id": 1, "frame_width": 848, "frame_height": 464, "tracks": [{"track_id": 1, "global_id": null, "bbox": [628.063, 142.002, 771.333, 464.0], "confidence": 0.918, "class_name": "person"}]}
+```
+
+`scripts/stream_ai_tracking.py` replays such a file in order. It uses only the
+standard library, so it runs next to the API without extra packages.
+
+```powershell
+cd graduation-project
+python scripts/stream_ai_tracking.py --input api/samples/final_tracking_output.jsonl --fps 25 --ensure-camera
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--input` | `api/samples/final_tracking_output.jsonl` | JSONL file with one `TrackingFrameIngest` per line |
+| `--base-url` | `http://127.0.0.1:8000` | API base URL |
+| `--api-key` | `INGEST_API_KEY` | Sent as `X-API-Key`; the environment variable is used when the flag is absent |
+| `--camera-id` | from the file | Overrides `camera_id` on every frame, useful for a test camera |
+| `--fps` | `0` | Playback rate; `0` sends as fast as the API accepts |
+| `--delay-ms` | - | Fixed delay between frames; `0` sends as fast as possible |
+| `--retries` | `3` | Retries per frame after a transient connection error or HTTP `5xx` |
+| `--retry-backoff-ms` | `200` | Delay before each retry |
+| `--ensure-camera` | off | Registers a missing camera through `POST /api/v1/cameras` |
+
+Before streaming, the script reads `GET /api/v1/cameras` and stops with a clear
+message when the target camera is missing or disabled. `--ensure-camera` adds a
+missing camera (`AI Replay <camera_id>`, zone `Replay`) and continues. Every frame
+prints its index, `frame_id`, track count and HTTP status; the last lines are the
+accepted, failed and throughput totals. A non-zero exit code means at least one
+frame was rejected or the API could not be reached.
+
+Transient connection failures and HTTP `5xx` responses are retried up to
+`--retries` times with `--retry-backoff-ms` between attempts. A frame is marked
+failed only after those retries are exhausted. A `5xx` frame does not stop the
+replay; a connection that is still down stops it with the summary so the operator
+can restart from the same file.
+
+The replay also drives the live feed. Connect a WebSocket client to
+`ws://127.0.0.1:8000/api/v1/ws/tracking/CAM-001`, then run the script in another
+terminal. Accepted frames arrive as `TrackingFrameOut` messages in the same order
+as the file, so the dashboard can be checked without the real pipeline.
+
+The integration tests in `backend/tests/test_ai_tracking_integration.py` use a
+six-frame fixture taken from the AI output format. They assert that every frame
+is accepted with `201`, that the WebSocket receives the same frames in order, and
+that `GET /api/v1/tracking/CAM-001/latest` returns the final frame with its track
+IDs and bounding boxes unchanged.
 
 ## 10. Meta
 

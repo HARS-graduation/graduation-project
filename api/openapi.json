@@ -424,6 +424,9 @@
           },
           "422": {
             "description": "Frame payload failed validation."
+          },
+          "503": {
+            "description": "Database temporarily unavailable."
           }
         }
       }
@@ -459,6 +462,9 @@
           },
           "404": {
             "description": "Unknown camera or no frame received yet."
+          },
+          "503": {
+            "description": "Database temporarily unavailable."
           },
           "422": {
             "description": "Validation Error",
@@ -526,6 +532,41 @@
           },
           "409": {
             "description": "camera_id already registered."
+          }
+        }
+      }
+    },
+    "/api/v1/cameras/{camera_id}": {
+      "get": {
+        "tags": [
+          "cameras"
+        ],
+        "summary": "Read one registered camera",
+        "operationId": "read_camera_api_v1_cameras__camera_id__get",
+        "parameters": [
+          {
+            "name": "camera_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Camera Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CameraOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "camera_id is not registered."
           }
         }
       }

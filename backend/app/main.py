@@ -11,11 +11,21 @@ from __future__ import annotations
 
 import logging
 import secrets
+import sqlite3
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import Depends, FastAPI, Header, Query, Request, Response
+from fastapi import (
+    Depends,
+    FastAPI,
+    Header,
+    Query,
+    Request,
+    Response,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
@@ -27,6 +37,7 @@ from . import repository as repo
 from .config import Settings
 from .db import connect, init_db, utc_now
 from .errors import ApiError, error_body
+from .realtime import TrackingConnectionManager
 from .schemas import (
     AlertAccepted,
     AlertCreate,
@@ -94,8 +105,11 @@ def build_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     tracking_state: dict[str, dict[str, Any]] = {}
+    manager = TrackingConnectionManager()
 
-    # Strip the auto-generated 422 validation responses from OpenAPI; we use 400 instead.
+    def _frame_payload(frame: dict[str, Any]) -> dict[str, Any]:
+        return TrackingFrameOut(**frame).model_dump(mode="json")
+
     def _custom_openapi():
         if app.openapi_schema:
             return app.openapi_schema
@@ -123,7 +137,6 @@ def build_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["*"],
     )
 
-    # ------------------------------------------------------------------ errors
     @app.exception_handler(ApiError)
     async def _api_error(_: Request, exc: ApiError) -> JSONResponse:
         return JSONResponse(
@@ -162,6 +175,28 @@ def build_app(settings: Settings | None = None) -> FastAPI:
             content=error_body(code, str(exc.detail)),
         )
 
+    def _database_unavailable(exc: Exception) -> JSONResponse:
+        logger.error("database unavailable: %s", exc)
+        return JSONResponse(
+            status_code=503,
+            content=error_body(
+                "database_unavailable",
+                "The database is temporarily unavailable. Retry the request.",
+            ),
+        )
+
+    @app.exception_handler(sqlite3.OperationalError)
+    async def _operational_error(
+        _: Request, exc: sqlite3.OperationalError
+    ) -> JSONResponse:
+        return _database_unavailable(exc)
+
+    @app.exception_handler(sqlite3.DatabaseError)
+    async def _database_error(
+        _: Request, exc: sqlite3.DatabaseError
+    ) -> JSONResponse:
+        return _database_unavailable(exc)
+
     @app.exception_handler(Exception)
     async def _unhandled(_: Request, exc: Exception) -> JSONResponse:
         logger.exception("unhandled error", exc_info=exc)
@@ -170,7 +205,6 @@ def build_app(settings: Settings | None = None) -> FastAPI:
             content=error_body("internal_error", "Unexpected server error."),
         )
 
-    # ----------------------------------------------------------------- routes
     @app.get("/", tags=["meta"], summary="Service banner")
     def root() -> dict[str, Any]:
         return {
@@ -184,7 +218,9 @@ def build_app(settings: Settings | None = None) -> FastAPI:
                 "PATCH /api/v1/alerts/{event_id}/status",
                 "POST /api/v1/tracking/ingest",
                 "GET /api/v1/tracking/{camera_id}/latest",
+                "WS /api/v1/ws/tracking/{camera_id}",
                 "GET /api/v1/cameras",
+                "GET /api/v1/cameras/{camera_id}",
                 "POST /api/v1/cameras",
                 "GET /health",
             ],
@@ -241,7 +277,7 @@ def build_app(settings: Settings | None = None) -> FastAPI:
             )
 
         existing = repo.get_alert(conn, str(payload.event_id))
-        assert existing is not None  # the row exists, it caused the conflict
+        assert existing is not None
         response.status_code = 200
         return AlertAccepted(
             event_id=payload.event_id,
@@ -342,26 +378,31 @@ def build_app(settings: Settings | None = None) -> FastAPI:
         responses={
             404: {"description": "camera_id is not registered or is disabled."},
             422: {"description": "Frame payload failed validation."},
+            503: {"description": "Database temporarily unavailable."},
         },
     )
-    def ingest_tracking_frame(
+    async def ingest_tracking_frame(
         payload: TrackingFrameIngest,
-        conn=Depends(get_conn),
     ) -> TrackingIngestResponse:
-        camera = repo.get_camera(conn, payload.camera_id)
-        if camera is None or not camera["is_active"]:
-            raise ApiError(
-                status_code=404,
-                code="unknown_camera",
-                message=(
-                    f"Camera '{payload.camera_id}' is not registered or is disabled. "
-                    "Register it with POST /api/v1/cameras first."
-                ),
-                details={"camera_id": payload.camera_id},
-            )
+        conn = connect(settings.db_path)
+        try:
+            camera = repo.get_camera(conn, payload.camera_id)
+            if camera is None or not camera["is_active"]:
+                raise ApiError(
+                    status_code=404,
+                    code="unknown_camera",
+                    message=(
+                        f"Camera '{payload.camera_id}' is not registered or is disabled. "
+                        "Register it with POST /api/v1/cameras first."
+                    ),
+                    details={"camera_id": payload.camera_id},
+                )
 
-        received_at = utc_now()
-        repo.insert_tracking_frame(conn, payload, received_at)
+            received_at = utc_now()
+            repo.insert_tracking_frame(conn, payload, received_at)
+        finally:
+            conn.close()
+
         current = tracking_state.get(payload.camera_id)
         if current is None or payload.timestamp >= current["timestamp"]:
             tracking_state[payload.camera_id] = {
@@ -375,6 +416,10 @@ def build_app(settings: Settings | None = None) -> FastAPI:
                 ],
                 "received_at": received_at,
             }
+            await manager.broadcast(
+                payload.camera_id,
+                _frame_payload(tracking_state[payload.camera_id]),
+            )
         return TrackingIngestResponse(
             status="accepted",
             camera_id=payload.camera_id,
@@ -388,7 +433,8 @@ def build_app(settings: Settings | None = None) -> FastAPI:
         response_model=TrackingFrameOut,
         summary="Latest validated tracking frame for one camera",
         responses={
-            404: {"description": "Unknown camera or no frame received yet."}
+            404: {"description": "Unknown camera or no frame received yet."},
+            503: {"description": "Database temporarily unavailable."},
         },
     )
     def latest_tracking_frame(
@@ -415,6 +461,43 @@ def build_app(settings: Settings | None = None) -> FastAPI:
             )
         return TrackingFrameOut(**frame)
 
+    @app.websocket("/api/v1/ws/tracking/{camera_id}")
+    async def tracking_updates(websocket: WebSocket, camera_id: str) -> None:
+        conn = connect(settings.db_path)
+        try:
+            camera = repo.get_camera(conn, camera_id)
+        finally:
+            conn.close()
+
+        if camera is None:
+            await websocket.accept()
+            await websocket.close(code=4404, reason="unknown_camera")
+            return
+
+        await manager.connect(camera_id, websocket)
+        try:
+            frame = tracking_state.get(camera_id)
+            if frame is None:
+                conn = connect(settings.db_path)
+                try:
+                    frame = repo.get_latest_tracking_frame(conn, camera_id)
+                finally:
+                    conn.close()
+            if frame is not None:
+                await websocket.send_json(_frame_payload(frame))
+            while True:
+                message = await websocket.receive()
+                if message["type"] == "websocket.disconnect":
+                    break
+                try:
+                    await manager.handle_client_message(websocket, message)
+                except Exception:
+                    break
+        except WebSocketDisconnect:
+            pass
+        finally:
+            manager.disconnect(camera_id, websocket)
+
     @app.get(
         "/api/v1/cameras",
         tags=["cameras"],
@@ -423,6 +506,24 @@ def build_app(settings: Settings | None = None) -> FastAPI:
     )
     def list_cameras(conn=Depends(get_conn)) -> list[CameraOut]:
         return [CameraOut(**camera) for camera in repo.list_cameras(conn)]
+
+    @app.get(
+        "/api/v1/cameras/{camera_id}",
+        tags=["cameras"],
+        response_model=CameraOut,
+        summary="Read one registered camera",
+        responses={404: {"description": "camera_id is not registered."}},
+    )
+    def read_camera(camera_id: str, conn=Depends(get_conn)) -> CameraOut:
+        camera = repo.get_camera(conn, camera_id)
+        if camera is None:
+            raise ApiError(
+                status_code=404,
+                code="camera_not_found",
+                message=f"Camera '{camera_id}' is not registered.",
+                details={"camera_id": camera_id},
+            )
+        return CameraOut(**camera)
 
     @app.post(
         "/api/v1/cameras",
