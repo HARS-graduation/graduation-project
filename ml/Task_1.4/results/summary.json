@@ -1,0 +1,19 @@
+{
+ "gt_boxes": 3859,
+ "pred_boxes": 3347,
+ "TP": 3300,
+ "FP": 47,
+ "FN": 559,
+ "ID_switches": 29,
+ "fragmentations": 46,
+ "MOTA": 0.8354,
+ "IDF1": 0.7458,
+ "gt_people": 21,
+ "pred_ids": 40,
+ "switch_kinds": {
+  "lost_then_new_id": 17,
+  "quick_reassign": 7,
+  "identity_transfer": 5
+ },
+ "switches_near_other_person": 17
+}
