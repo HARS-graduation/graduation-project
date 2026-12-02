@@ -1,0 +1,17 @@
+{
+  "camera_id": "CAM-001",
+  "timestamp": "2026-10-27T14:32:10.123000Z",
+  "frame_id": 1542,
+  "frame_width": 1920,
+  "frame_height": 1080,
+  "tracks": [
+    {
+      "track_id": 7,
+      "global_id": "GID-000001",
+      "bbox": [412.5, 188.0, 530.0, 702.0],
+      "confidence": 0.93,
+      "class_name": "person"
+    }
+  ],
+  "received_at": "2026-10-27T14:32:10.350000Z"
+}
