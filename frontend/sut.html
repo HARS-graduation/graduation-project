@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alert display prototype v0.2 - mock data</title>
+<link rel="stylesheet" href="alert-view.css">
+<style>
+  :root{
+    --bg:#f4f5f7;--card:#fff;--line:#dfe2e7;--line2:#c9ced6;
+    --ink:#1f2732;--ink2:#4b5563;--muted:#7c8593;--blue:#1f5fbf;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Segoe UI",system-ui,Arial,sans-serif;font-size:13.5px;line-height:1.45}
+  button,select{font:inherit;color:inherit}
+  .wrap{max-width:1020px;margin:0 auto;padding:0 18px 40px}
+
+  header{background:#fff;border-bottom:1px solid var(--line)}
+  .hrow{max-width:1020px;margin:0 auto;padding:0 18px;height:58px;display:flex;align-items:center;gap:12px}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:600;font-size:14px}
+  .mark{width:26px;height:26px;border:1.5px solid var(--ink);border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:700}
+  .build{font-size:10.5px;color:var(--muted);border:1px solid var(--line);border-radius:3px;padding:1px 6px;font-family:Consolas,monospace}
+  .grow{flex:1}
+  .who{font-size:11.5px;color:var(--muted)}
+
+  .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0 12px}
+  .toolbar label{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+  select{height:30px;border:1px solid var(--line2);border-radius:5px;background:#fff;padding:0 8px;font-size:12px}
+  .btn-s{height:30px;border:1px solid var(--line2);background:#fff;border-radius:5px;padding:0 12px;font-size:12px;color:var(--ink2);cursor:pointer}
+  .btn-s:hover{background:#f7f8fa}
+  .btn-s.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+  .btn-s.primary:hover{background:#2c3949}
+  .toolbar .sp{flex:1}
+  .pack-note{font-size:11px;color:var(--muted)}
+
+  .panel{background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .phead{display:flex;align-items:center;gap:10px;padding:11px 14px;border-bottom:1px solid var(--line)}
+  .phead h2{font-size:13px;margin:0;font-weight:600}
+  .phead .count{font-size:11px;color:var(--muted)}
+  .phead .right{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+  .chip{height:26px;padding:0 10px;border-radius:20px;border:1px solid var(--line);background:#fff;font-size:11px;color:var(--ink2);cursor:pointer}
+  .chip:hover{background:#f7f8fa}
+  .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+
+  .list{padding:12px;display:flex;flex-direction:column;gap:9px;min-height:120px}
+
+  .toast{
+    position:fixed;left:50%;bottom:22px;transform:translate(-50%,14px);opacity:0;pointer-events:none;
+    background:#1f2732;color:#fff;font-size:12px;padding:9px 14px;border-radius:6px;
+    box-shadow:0 6px 20px rgba(15,23,42,.22);transition:opacity .18s,transform .18s;z-index:60;max-width:80vw;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  footer{margin-top:16px;display:flex;justify-content:space-between;gap:12px;font-size:10.5px;color:var(--muted);flex-wrap:wrap}
+
+  @media (max-width:640px){
+    .wrap,.hrow{padding-left:12px;padding-right:12px}
+    .who{display:none}
+    .alert .afoot{gap:6px}
+    .alert .acts{width:100%;margin-left:0;margin-top:4px}
+    .alert .btn{flex:1;height:30px}
+    .list{padding:9px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hrow">
+    <div class="brand"><div class="mark">CS</div> Cloud Surveillance</div>
+    <span class="build">v0.2 test build</span>
+    <div class="grow"></div>
+    <span class="who">operator: M. Ezzat · mock data</span>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="toolbar">
+    <label for="pack">Fixture pack</label>
+    <select id="pack">
+      <option value="valid">valid events (7)</option>
+      <option value="missing">missing fields (10)</option>
+      <option value="duplicates">duplicates (6)</option>
+      <option value="invalid">invalid values (12)</option>
+      <option value="empty">empty list</option>
+    </select>
+    <button class="btn-s primary" id="load">Load</button>
+    <div class="sp"></div>
+    <span class="pack-note" id="packNote">Select a pack and press Load. Reload the page to reset decisions.</span>
+  </div>
+
+  <div class="panel">
+    <div class="phead">
+      <h2>Alerts</h2>
+      <span class="count" id="count">0</span>
+      <div class="right">
+        <button class="chip on" data-filter="all">All</button>
+        <button class="chip" data-filter="fight">Fight</button>
+        <button class="chip" data-filter="smoking">Smoking</button>
+        <button class="chip" data-filter="health">Camera health</button>
+        <button class="chip" data-filter="person_handoff">Tracking</button>
+      </div>
+    </div>
+    <div class="list" id="list"></div>
+  </div>
+
+  <footer>
+    <span>Alert display prototype. Mock data only, no backend calls, no persistence.</span>
+    <span>Build v0.2 · 3 Nov 2026 · M. Ezzat</span>
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="alert-view.js"></script>
+<script src="alert-store.js"></script>
+<script src="mock-data.js"></script>
+<script>
+(function () {
+  var store = AlertStore.create(MOCK.valid);
+  var filter = "all";
+  var list = document.getElementById("list");
+
+  function visible() {
+    var events = store.get();
+    if (filter === "all") return events;
+    if (filter === "health") {
+      return events.filter(function (e) {
+        return String(e.event_type).indexOf("camera_") === 0;
+      });
+    }
+    return events.filter(function (e) { return e.event_type === filter; });
+  }
+
+  function paint() {
+    try {
+      AlertView.render(visible(), list);
+    } catch (error) {
+      list.innerHTML = '<div class="empty">Could not display alerts (' + error.message + ").</div>";
+    }
+    document.getElementById("count").textContent = visible().length + " shown / " + store.get().length + " loaded";
+  }
+
+  function toast(message) {
+    var t = document.getElementById("toast");
+    t.textContent = message;
+    t.classList.add("show");
+    clearTimeout(window.__toast);
+    window.__toast = setTimeout(function () { t.classList.remove("show"); }, 2600);
+  }
+
+  list.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-decision]");
+    if (!button) return;
+    toast("Alert " + button.closest(".alert").dataset.id + " " + button.dataset.decision + " (mock).");
+  });
+  AlertStore.bind(list, store, "M. Ezzat");
+
+  document.getElementById("load").addEventListener("click", function () {
+    var pack = document.getElementById("pack").value;
+    store.replace(MOCK[pack] || []);
+    document.getElementById("packNote").textContent = "Loaded: " + pack + " (" + store.get().length + " events)";
+    paint();
+  });
+
+  document.querySelectorAll(".chip").forEach(function (chip) {
+    chip.addEventListener("click", function () {
+      filter = chip.dataset.filter;
+      document.querySelectorAll(".chip").forEach(function (c) {
+        c.classList.toggle("on", c === chip);
+      });
+      paint();
+    });
+  });
+
+  store.subscribe(paint);
+  paint();
+
+  /* Optional deep link used by the QA session: sut.html?pack=invalid */
+  var requested = new URLSearchParams(location.search).get("pack");
+  if (requested && MOCK[requested]) {
+    document.getElementById("pack").value = requested;
+    document.getElementById("load").click();
+  }
+
+  var requestedFilter = new URLSearchParams(location.search).get("filter");
+  if (requestedFilter) {
+    var chip = document.querySelector('.chip[data-filter="' + requestedFilter + '"]');
+    if (chip) chip.click();
+  }
+})();
+</script>
+</body>
+</html>
