@@ -1,7 +1,7 @@
 # HARS Backend Guide
 
 This guide is the single entry point for anyone who needs to run, test, integrate
-with, or evaluate the HORUS FastAPI backend. It describes the behaviour that is
+with, or evaluate the HARS FastAPI backend. It describes the behaviour that is
 actually implemented in `backend/`, not an aspirational design.
 
 Related documents:
