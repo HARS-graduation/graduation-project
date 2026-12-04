@@ -1,4 +1,4 @@
-# HORUS Backend Guide
+# HARS Backend Guide
 
 This guide is the single entry point for anyone who needs to run, test, integrate
 with, or evaluate the HORUS FastAPI backend. It describes the behaviour that is
