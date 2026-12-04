@@ -11,11 +11,11 @@ Owner: Ahmed | Group: Data Science | Feeds: 1.3 (Mahmoud), 1.4, 6.x
 ## Folder layout
 
 ```
-task1.1/   Task_1.1_Dataset_Selection.md, inspect_video.py, video_info.json, sample_frames.jpg
-task1.2/   palace/gt/gt.txt, palace/seqinfo.ini, evaluate.py, apply_corrections.py,
-           Task_1.2_Tracking_Eval_Setup.ipynb, Task_1.2_Tracking_Evaluation_Setup.md, gt_preview.mp4
-task1.5/   Task_1.5_Final_Tracking_Evaluation_Report.md, fig_results.png, final_results.csv,
-           evaluate_final.py, gt.txt
+Task_1.1/   Task_1.1_Dataset_Selection.md, inspect_video.py, video_info.json
+Task_1.2/   palace/gt/gt.txt, palace/seqinfo.ini, evaluate.py, apply_corrections.py,
+            Task_1.2_Tracking_Eval_Setup.ipynb, Task_1.2_Tracking_Evaluation_Setup.md, gt_preview.mp4
+Task_1.5/   Task_1.5_Final_Tracking_Evaluation_Report.md (EN), Task_1.5_Final_Tracking_Evaluation_Report_AR.md,
+            fig_results.png, final_results.csv, evaluate_final.py
 ```
 
 The video itself (`palace.mp4`) is not in the repo. Put it next to the scripts when you re-run anything.
@@ -27,7 +27,7 @@ The video itself (`palace.mp4`) is not in the repo. Put it next to the scripts w
 - Re-run: `python inspect_video.py palace.mp4 out/`
 
 ## 1.2 — Ground truth and evaluation
-- **`task1.2/palace/gt/gt.txt`** is the ground truth in MOT format (`frame,id,x,y,w,h,conf,class,visibility`, frames start at 1): **3889 boxes, 21 people, 329 frames**.
+- **`Task_1.2/palace/gt/gt.txt`** is the ground truth in MOT format (`frame,id,x,y,w,h,conf,class,visibility`, frames start at 1): **3889 boxes, 21 people, 329 frames**.
 - How it was built: YOLO11m + BoT-SORT draft, tracklet stitching, then **ID fixes by code and visual review** (`apply_corrections.py` has every rule). The boxes come from the detector, so small errors are possible. Gaps up to 45 frames are interpolated.
 - Metrics: IDF1, MOTA, ID switches, Fragmentations, MT/ML, FP/FN at **IoU = 0.5**.
 - `evaluate.py` gives MOTA, ID switches, FP, FN. The notebook uses `motmetrics` for the official IDF1.
@@ -45,8 +45,8 @@ Evaluated Rana's `tracking_output.json` against the GT (GT frames 4-329; the pip
 - Better precision and IDF1 than the baseline, but more misses (FN, MT 14 vs 16).
 - ID problems remain: 40 IDs for 21 people. All 33 switches happen after frame 114, mostly around people who get occluded (one child accounts for 10).
 - The gap to the baseline is small and comes from one short video, so treat it as a hint, not proof.
-- Full report, error analysis and limitations: `task1.5/Task_1.5_Final_Tracking_Evaluation_Report.md`
-- Re-run: `python evaluate_final.py gt.txt tracking_output.json 3 80`
+- Full report, error analysis and limitations: `Task_1.5/Task_1.5_Final_Tracking_Evaluation_Report.md`
+- Re-run: `python evaluate_final.py ../Task_1.2/palace/gt/gt.txt tracking_output.json 3 80`
 
 Our evaluator was checked against Mahmoud's Task 1.3 numbers: same FP and FN, same IDF1 to three digits.
 
