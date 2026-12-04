@@ -236,7 +236,7 @@ python scripts/check_equivalence.py --video palace.mp4 --out results/equivalence
 
 python -m pytest tests -q
 ```
-`gt.txt` is in `../task1.2_package.zip`.
+`gt.txt` is in `../Task_1.2/palace/gt/gt.txt`.
 
 **Colab:** open [`Run_Task_2_Colab.ipynb` in Colab](https://colab.research.google.com/github/HARS-graduation/graduation-project/blob/main/ml/Task_2_Person_Detection/Run_Task_2_Colab.ipynb), select a T4 GPU runtime and run the cells in order. It clones the repo, asks only for `palace.mp4`, runs the tests, the detector and the detection + tracking demo, shows both videos, and can re-run all experiments on the GPU.
 
