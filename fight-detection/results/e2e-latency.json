@@ -1,0 +1,84 @@
+{
+  "console_initial_ready": "1",
+  "ingest_status": 201,
+  "ingest_ms": 23.9,
+  "read_ms": 7.1,
+  "read_status": 200,
+  "stored_event_type": "fight",
+  "stored_camera_name": "Lab Block",
+  "ingest_to_screen_ms": 104.3,
+  "ingest_total_ms": 128.3,
+  "selected_after_arrival": "600e1c6d-e350-4a7b-a77a-7912779d8243",
+  "channel": "polling",
+  "channel_note": "Push channel unavailable (push_unsupported). Polling every 500 ms; no data is lost. Push is delivered by F4.4 when it lands.",
+  "decision_ms": 30.8,
+  "decision_buttons_disabled": true,
+  "stored_status": "confirmed",
+  "stored_status_by": "M. Ezzat",
+  "ws_alerts": {
+    "ms": 3,
+    "state": "error"
+  },
+  "track_ids_probe": {
+    "status": 400,
+    "body": {
+      "error": {
+        "code": "validation_error",
+        "message": "Request validation failed.",
+        "details": [
+          {
+            "field": "track_ids",
+            "message": "Extra inputs are not permitted"
+          }
+        ]
+      }
+    }
+  },
+  "score_probe": {
+    "status": 400,
+    "body": {
+      "error": {
+        "code": "validation_error",
+        "message": "Request validation failed.",
+        "details": [
+          {
+            "field": "confidence",
+            "message": "Field required"
+          },
+          {
+            "field": "score",
+            "message": "Extra inputs are not permitted"
+          }
+        ]
+      }
+    }
+  },
+  "browser_console": [
+    {
+      "level": "SEVERE",
+      "message": "http://localhost:5173/favicon.ico - Failed to load resource: the server responded with a status of 404 (File not found)",
+      "source": "network",
+      "timestamp": 1796717183437
+    },
+    {
+      "level": "SEVERE",
+      "message": "network 13 WebSocket connection to 'ws://127.0.0.1:8801/api/v1/ws/alerts' failed: Error during WebSocket handshake: Unexpected response code: 403",
+      "source": "network",
+      "timestamp": 1796717184449
+    }
+  ],
+  "duration_s": 6.5,
+  "generated_at": "2026-12-08T08:06:26+00:00",
+  "checks": {
+    "ingest_201": true,
+    "stored_as_fight": true,
+    "screen_within_3s": true,
+    "decision_persisted": true,
+    "decision_under_1s": true,
+    "push_endpoint_available": false,
+    "track_ids_accepted": false,
+    "score_alias_accepted": false
+  },
+  "failures": [],
+  "verdict": "pass"
+}

@@ -1,0 +1,126 @@
+{
+  "suite": "fight-console-ui",
+  "started_at": "2026-12-08T08:06:20.046937+00:00",
+  "duration_s": 4.0,
+  "total": 14,
+  "passed": 14,
+  "failed": 0,
+  "results": [
+    {
+      "detail": "7 loaded, 4 visible, EVT-1001 selected",
+      "id": "UI-01",
+      "name": "Initial load renders the selected fight",
+      "status": "pass"
+    },
+    {
+      "detail": "2 involved + 1 other, banner visible",
+      "id": "UI-02",
+      "name": "Overlay highlights exactly the involved tracks",
+      "status": "pass"
+    },
+    {
+      "detail": "4 groups, selected row linked to EVT-1001",
+      "id": "UI-03",
+      "name": "Timeline groups events by minute and keeps selection",
+      "status": "pass"
+    },
+    {
+      "detail": "1 shown, 6 hidden, threshold 90%",
+      "id": "UI-04",
+      "name": "Sensitivity 0 hides low-score alerts",
+      "status": "pass"
+    },
+    {
+      "detail": "6 shown, 1 outside the 40% floor",
+      "id": "UI-05",
+      "name": "Sensitivity 100 reveals the lowest-scoring fight",
+      "status": "pass"
+    },
+    {
+      "detail": "CAM-002 + confirmed = EVT-1002",
+      "id": "UI-06",
+      "name": "Camera and status filters combine",
+      "status": "pass"
+    },
+    {
+      "detail": "parking matched EVT-1005",
+      "id": "UI-07",
+      "name": "Search matches camera, reason and track id",
+      "status": "pass"
+    },
+    {
+      "detail": "confirmed, buttons disabled, card updated",
+      "id": "UI-08",
+      "name": "Confirm decision updates the card and locks the buttons",
+      "status": "pass"
+    },
+    {
+      "detail": "live event EVT-LIVE-01 added",
+      "id": "UI-09",
+      "name": "Simulate live alert prepends one event",
+      "status": "pass"
+    },
+    {
+      "detail": "selection moved from EVT-1001 to EVT-1002",
+      "id": "UI-10",
+      "name": "Keyboard selection moves through visible alerts",
+      "status": "pass"
+    },
+    {
+      "detail": "error box + retry visible",
+      "id": "UI-11",
+      "name": "Offline backend shows a recoverable error, data stays",
+      "status": "pass"
+    },
+    {
+      "detail": "HTTP adapter reported unreachable, no crash",
+      "id": "UI-12",
+      "name": "HTTP mode with no backend fails safely",
+      "status": "pass"
+    },
+    {
+      "detail": "dismissed alert locked",
+      "id": "UI-13",
+      "name": "Dismissed alert cannot be decided again",
+      "status": "pass"
+    },
+    {
+      "detail": "stacked layout at 760 px",
+      "id": "UI-14",
+      "name": "Small viewport keeps the alert panel usable",
+      "status": "pass"
+    }
+  ],
+  "console": [
+    {
+      "level": "SEVERE",
+      "message": "http://127.0.0.1:59999/api/v1/alerts?event_type=fight&limit=200 - Failed to load resource: net::ERR_CONNECTION_REFUSED",
+      "source": "network",
+      "timestamp": 1796717177131
+    },
+    {
+      "level": "SEVERE",
+      "message": "file:///C:/Users/moham/AppData/Local/Temp/opencode/repo/graduation-project-main/frontend/fight-alert-console/assets/app.js 1099 WebSocket connection to 'ws://127.0.0.1:59999/api/v1/ws/tracking/CAM-002' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+      "source": "network",
+      "timestamp": 1796717177131
+    },
+    {
+      "level": "SEVERE",
+      "message": "http://127.0.0.1:59999/api/v1/alerts?event_type=fight&limit=200 - Failed to load resource: net::ERR_CONNECTION_REFUSED",
+      "source": "network",
+      "timestamp": 1796717177387
+    },
+    {
+      "level": "SEVERE",
+      "message": "file:///C:/Users/moham/AppData/Local/Temp/opencode/repo/graduation-project-main/frontend/fight-alert-console/assets/fight-api.js 331 WebSocket connection to 'ws://127.0.0.1:59999/api/v1/ws/alerts' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED",
+      "source": "network",
+      "timestamp": 1796717177387
+    },
+    {
+      "level": "SEVERE",
+      "message": "http://127.0.0.1:59999/api/v1/alerts?event_type=fight&limit=100 - Failed to load resource: net::ERR_CONNECTION_REFUSED",
+      "source": "network",
+      "timestamp": 1796717177387
+    }
+  ]
+}

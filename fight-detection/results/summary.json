@@ -1,0 +1,80 @@
+{
+  "generated_at": "2026-12-08T08:06:26+00:00",
+  "suites": [
+    {
+      "name": "javascript-unit",
+      "command": "node --test C:\\Users\\moham\\AppData\\Local\\Temp\\opencode\\repo\\graduation-project-main\\qa\\fight-detection\\tests\\fight-api.test.js C:\\Users\\moham\\AppData\\Local\\Temp\\opencode\\repo\\graduation-project-main\\qa\\fight-detection\\tests\\fight-model.test.js C:\\Users\\moham\\AppData\\Local\\Temp\\opencode\\repo\\graduation-project-main\\qa\\fight-detection\\tests\\fight-overlay.test.js C:\\Users\\moham\\AppData\\Local\\Temp\\opencode\\repo\\graduation-project-main\\qa\\fight-detection\\tests\\mock-data.test.js",
+      "status": "pass",
+      "exit_code": 0,
+      "duration_s": 0.5,
+      "tail": "\u2714 mock list filters by camera, status and sensitivity (36.9318ms)\n\u2714 mock decisions are one-way and a second decision is a 409 (15.9474ms)\n\u2714 mock live trigger emits a contract-shaped event with tracks (0.492ms)\n\u2714 mock failure modes surface as API errors (29.8299ms)\n\u2139 tests 32\n\u2139 suites 0\n\u2139 pass 32\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 459.0566"
+    },
+    {
+      "name": "python-api-and-rules",
+      "command": "C:\\Users\\moham\\AppData\\Local\\Microsoft\\WindowsApps\\PythonSoftwareFoundation.Python.3.11_qbz5n2kfra8p0\\python.exe -m pytest qa/fight-detection/tests -q",
+      "status": "pass",
+      "exit_code": 0,
+      "duration_s": 1.6,
+      "tail": "..............xx.........                                                [100%]\n============================== warnings summary ===============================\n..\\..\\..\\..\\Packages\\PythonSoftwareFoundation.Python.3.11_qbz5n2kfra8p0\\LocalCache\\local-packages\\Python311\\site-packages\\fastapi\\testclient.py:1\n  C:\\Users\\moham\\AppData\\Local\\Packages\\PythonSoftwareFoundation.Python.3.11_qbz5n2kfra8p0\\LocalCache\\local-packages\\Python311\\site-packages\\fastapi\\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.\n    from starlette.testclient import TestClient as TestClient  # noqa\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n23 passed, 2 xfailed, 1 warning in 1.14s"
+    },
+    {
+      "name": "browser-ui",
+      "command": "C:\\Users\\moham\\AppData\\Local\\Microsoft\\WindowsApps\\PythonSoftwareFoundation.Python.3.11_qbz5n2kfra8p0\\python.exe qa/fight-detection/tools/run_ui_tests.py",
+      "status": "pass",
+      "exit_code": 0,
+      "duration_s": 5.2,
+      "tail": "PASS  UI-05   Sensitivity 100 reveals the lowest-scoring fight         6 shown, 1 outside the 40% floor\nPASS  UI-06   Camera and status filters combine                        CAM-002 + confirmed = EVT-1002\nPASS  UI-07   Search matches camera, reason and track id               parking matched EVT-1005\nPASS  UI-08   Confirm decision updates the card and locks the buttons  confirmed, buttons disabled, card updated\nPASS  UI-09   Simulate live alert prepends one event                   live event EVT-LIVE-01 added\nPASS  UI-10   Keyboard selection moves through visible alerts          selection moved from EVT-1001 to EVT-1002\nPASS  UI-11   Offline backend shows a recoverable error, data stays    error box + retry visible\nPASS  UI-12   HTTP mode with no backend fails safely                   HTTP adapter reported unreachable, no crash\nPASS  UI-13   Dismissed alert cannot be decided again                  dismissed alert locked\nPASS  UI-14   Small viewport keeps the alert panel usable              stacked layout at 760 px\n\n14 passed, 0 failed, 14 checks"
+    },
+    {
+      "name": "end-to-end-latency",
+      "command": "C:\\Users\\moham\\AppData\\Local\\Microsoft\\WindowsApps\\PythonSoftwareFoundation.Python.3.11_qbz5n2kfra8p0\\python.exe qa/fight-detection/tools/run_e2e_latency.py",
+      "status": "pass",
+      "exit_code": 0,
+      "duration_s": 6.7,
+      "tail": "F6.4: ingest 23.9 ms, screen 104.3 ms, decision 30.8 ms, channel polling, ws/alerts error -> PASS"
+    },
+    {
+      "name": "model-behaviour",
+      "command": "C:\\Users\\moham\\AppData\\Local\\Microsoft\\WindowsApps\\PythonSoftwareFoundation.Python.3.11_qbz5n2kfra8p0\\python.exe qa/fight-detection/model-behavior/evaluate.py",
+      "status": "pass",
+      "exit_code": 0,
+      "duration_s": 0.1,
+      "tail": "F6.2 harness (dependency-blocked, illustrative scores): precision 0.67, recall 0.50, F1 0.57 at threshold 0.65\nwrote qa\\fight-detection\\results\\model-behavior.json and qa\\fight-detection\\results\\model-behavior.md"
+    }
+  ],
+  "ui": {
+    "total": 14,
+    "passed": 14,
+    "failed": 0
+  },
+  "e2e": {
+    "verdict": "pass",
+    "ingest_to_screen_ms": 104.3,
+    "decision_ms": 30.8,
+    "channel": "polling",
+    "checks": {
+      "ingest_201": true,
+      "stored_as_fight": true,
+      "screen_within_3s": true,
+      "decision_persisted": true,
+      "decision_under_1s": true,
+      "push_endpoint_available": false,
+      "track_ids_accepted": false,
+      "score_alias_accepted": false
+    }
+  },
+  "model": {
+    "status": "blocked",
+    "aggregate": {
+      "scenarios": 8,
+      "expected_fights": 4,
+      "detected": 2,
+      "misses": 2,
+      "false_positives": 1,
+      "precision": 0.667,
+      "recall": 0.5,
+      "f1": 0.571
+    }
+  },
+  "verdict": "pass"
+}

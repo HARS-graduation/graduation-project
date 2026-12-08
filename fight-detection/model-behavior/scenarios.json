@@ -1,0 +1,82 @@
+{
+  "version": "1.0",
+  "window_s": 0.5,
+  "note": "Illustrative score replays for the F6.2 harness. The real F2.4 model is not in this repository, so these series validate the test method and the F1.1 alert rules. Replace them with model output when F2.4 lands.",
+  "scenarios": [
+    {
+      "id": "fight-clear",
+      "name": "Clear two-person fight",
+      "kind": "fight",
+      "clip": "clips/fight_clear.mp4",
+      "duration_s": 12.0,
+      "fights": [[3.0, 7.0]],
+      "scores": [0.18, 0.22, 0.31, 0.44, 0.58, 0.72, 0.84, 0.91, 0.89, 0.77, 0.61, 0.5, 0.4, 0.3, 0.24, 0.2, 0.18, 0.2, 0.22, 0.2, 0.18, 0.2, 0.19, 0.18]
+    },
+    {
+      "id": "hug",
+      "name": "Two persons hugging (false-alarm trap)",
+      "kind": "no-fight",
+      "clip": "clips/hug.mp4",
+      "duration_s": 6.0,
+      "fights": [],
+      "scores": [0.2, 0.3, 0.45, 0.58, 0.66, 0.7, 0.63, 0.5, 0.4, 0.3, 0.25, 0.2],
+      "known_limitation": "Close contact and arm movement around a hug can cross the score threshold for two windows."
+    },
+    {
+      "id": "sports",
+      "name": "Basketball rebound (false-alarm trap)",
+      "kind": "no-fight",
+      "clip": "clips/sports.mp4",
+      "duration_s": 6.0,
+      "fights": [],
+      "scores": [0.55, 0.63, 0.7, 0.74, 0.71, 0.68, 0.6, 0.52, 0.45, 0.4, 0.35, 0.3],
+      "known_limitation": "Sustained sports motion looks like a fight to a motion/pose baseline; expected false alarm."
+    },
+    {
+      "id": "crowd",
+      "name": "Crowd crossing (false-alarm trap)",
+      "kind": "no-fight",
+      "clip": "clips/crowd.mp4",
+      "duration_s": 6.0,
+      "fights": [],
+      "scores": [0.3, 0.38, 0.44, 0.5, 0.55, 0.58, 0.52, 0.46, 0.4, 0.35, 0.3, 0.28]
+    },
+    {
+      "id": "missed-fight",
+      "name": "Short scuffle missed by the model",
+      "kind": "fight",
+      "clip": "clips/missed_fight.mp4",
+      "duration_s": 6.0,
+      "fights": [[2.0, 5.0]],
+      "scores": [0.2, 0.3, 0.45, 0.55, 0.6, 0.58, 0.5, 0.4, 0.3, 0.25, 0.2, 0.18]
+    },
+    {
+      "id": "camera-motion",
+      "name": "Camera shake spike",
+      "kind": "no-fight",
+      "clip": "clips/camera_motion.mp4",
+      "duration_s": 6.0,
+      "fights": [],
+      "scores": [0.2, 0.25, 0.3, 0.35, 0.42, 0.8, 0.45, 0.3, 0.25, 0.22, 0.2, 0.18]
+    },
+    {
+      "id": "single-person",
+      "name": "Single person moving fast",
+      "kind": "no-fight",
+      "clip": "clips/single_person.mp4",
+      "duration_s": 6.0,
+      "fights": [],
+      "scores": [0.3, 0.4, 0.5, 0.62, 0.6, 0.55, 0.5, 0.4, 0.3, 0.25, 0.2, 0.18]
+    },
+    {
+      "id": "two-fights",
+      "name": "Two fights inside the cooldown",
+      "kind": "fight",
+      "clip": "clips/two_fights.mp4",
+      "duration_s": 8.0,
+      "fights": [[2.0, 4.0], [8.0, 10.0]],
+      "scores": [0.2, 0.4, 0.7, 0.8, 0.75, 0.5, 0.4, 0.6, 0.72, 0.8, 0.7, 0.45, 0.3, 0.25, 0.2, 0.18],
+      "known_limitation": "The 10 s cooldown will suppress the second event; this is a deliberate sensitivity trade-off to review with F1.1."
+    }
+  ]
+}

@@ -1,0 +1,2358 @@
+{
+  "suite": "fight-model-behaviour",
+  "generated_at": "2026-12-08T08:06:26+00:00",
+  "window_s": 0.5,
+  "dependency": {
+    "task": "F2.4 fight classifier",
+    "status": "blocked",
+    "note": "Illustrative score replays for the F6.2 harness. The real F2.4 model is not in this repository, so these series validate the test method and the F1.1 alert rules. Replace them with model output when F2.4 lands."
+  },
+  "standard_threshold": 0.65,
+  "standard": {
+    "threshold": 0.65,
+    "aggregate": {
+      "scenarios": 8,
+      "expected_fights": 4,
+      "detected": 2,
+      "misses": 2,
+      "false_positives": 1,
+      "precision": 0.667,
+      "recall": 0.5,
+      "f1": 0.571
+    },
+    "results": [
+      {
+        "id": "fight-clear",
+        "name": "Clear two-person fight",
+        "kind": "fight",
+        "expected_fights": 1,
+        "detected": 1,
+        "false_positives": 0,
+        "misses": 0,
+        "peak_score": 0.91,
+        "events": 1,
+        "details": {
+          "hits": [
+            {
+              "event": {
+                "at_s": 2.5,
+                "score": 0.91,
+                "window_index": 7
+              },
+              "fight": [
+                3.0,
+                7.0
+              ],
+              "latency_s": -0.5
+            }
+          ],
+          "false_positives": [],
+          "misses": [],
+          "events": 1
+        }
+      },
+      {
+        "id": "hug",
+        "name": "Two persons hugging (false-alarm trap)",
+        "kind": "no-fight",
+        "expected_fights": 0,
+        "detected": 0,
+        "false_positives": 0,
+        "misses": 0,
+        "peak_score": 0.7,
+        "events": 0,
+        "details": {
+          "hits": [],
+          "false_positives": [],
+          "misses": [],
+          "events": 0
+        }
+      },
+      {
+        "id": "sports",
+        "name": "Basketball rebound (false-alarm trap)",
+        "kind": "no-fight",
+        "expected_fights": 0,
+        "detected": 0,
+        "false_positives": 1,
+        "misses": 0,
+        "peak_score": 0.74,
+        "events": 1,
+        "details": {
+          "hits": [],
+          "false_positives": [
+            {
+              "at_s": 1.0,
+              "score": 0.71,
+              "window_index": 4
+            }
+          ],
+          "misses": [],
+          "events": 1
+        }
+      },
+      {
+        "id": "crowd",
+        "name": "Crowd crossing (false-alarm trap)",
+        "kind": "no-fight",
+        "expected_fights": 0,
+        "detected": 0,
+        "false_positives": 0,
+        "misses": 0,
+        "peak_score": 0.58,
+        "events": 0,
+        "details": {
+          "hits": [],
+          "false_positives": [],
+          "misses": [],
+          "events": 0
+        }
+      },
+      {
+        "id": "missed-fight",
+        "name": "Short scuffle missed by the model",
+        "kind": "fight",
+        "expected_fights": 1,
+        "detected": 0,
+        "false_positives": 0,
+        "misses": 1,
+        "peak_score": 0.6,
+        "events": 0,
+        "details": {
+          "hits": [],
+          "false_positives": [],
+          "misses": [
+            [
+              2.0,
+              5.0
+            ]
+          ],
+          "events": 0
+        }
+      },
+      {
+        "id": "camera-motion",
+        "name": "Camera shake spike",
+        "kind": "no-fight",
+        "expected_fights": 0,
+        "detected": 0,
+        "false_positives": 0,
+        "misses": 0,
+        "peak_score": 0.8,
+        "events": 0,
+        "details": {
+          "hits": [],
+          "false_positives": [],
+          "misses": [],
+          "events": 0
+        }
+      },
+      {
+        "id": "single-person",
+        "name": "Single person moving fast",
+        "kind": "no-fight",
+        "expected_fights": 0,
+        "detected": 0,
+        "false_positives": 0,
+        "misses": 0,
+        "peak_score": 0.62,
+        "events": 0,
+        "details": {
+          "hits": [],
+          "false_positives": [],
+          "misses": [],
+          "events": 0
+        }
+      },
+      {
+        "id": "two-fights",
+        "name": "Two fights inside the cooldown",
+        "kind": "fight",
+        "expected_fights": 2,
+        "detected": 1,
+        "false_positives": 0,
+        "misses": 1,
+        "peak_score": 0.8,
+        "events": 1,
+        "details": {
+          "hits": [
+            {
+              "event": {
+                "at_s": 1.0,
+                "score": 0.75,
+                "window_index": 4
+              },
+              "fight": [
+                2.0,
+                4.0
+              ],
+              "latency_s": -1.0
+            }
+          ],
+          "false_positives": [],
+          "misses": [
+            [
+              8.0,
+              10.0
+            ]
+          ],
+          "events": 1
+        }
+      }
+    ]
+  },
+  "sweeps": [
+    {
+      "threshold": 0.4,
+      "aggregate": {
+        "scenarios": 8,
+        "expected_fights": 4,
+        "detected": 1,
+        "misses": 3,
+        "false_positives": 7,
+        "precision": 0.125,
+        "recall": 0.25,
+        "f1": 0.167
+      },
+      "results": [
+        {
+          "id": "fight-clear",
+          "name": "Clear two-person fight",
+          "kind": "fight",
+          "expected_fights": 1,
+          "detected": 0,
+          "false_positives": 1,
+          "misses": 1,
+          "peak_score": 0.91,
+          "events": 1,
+          "details": {
+            "hits": [],
+            "false_positives": [
+              {
+                "at_s": 1.5,
+                "score": 0.72,
+                "window_index": 5
+              }
+            ],
+            "misses": [
+              [
+                3.0,
+                7.0
+              ]
+            ],
+            "events": 1
+          }
+        },
+        {
+          "id": "hug",
+          "name": "Two persons hugging (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 1,
+          "misses": 0,
+          "peak_score": 0.7,
+          "events": 1,
+          "details": {
+            "hits": [],
+            "false_positives": [
+              {
+                "at_s": 1.0,
+                "score": 0.66,
+                "window_index": 4
+              }
+            ],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "sports",
+          "name": "Basketball rebound (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 1,
+          "misses": 0,
+          "peak_score": 0.74,
+          "events": 1,
+          "details": {
+            "hits": [],
+            "false_positives": [
+              {
+                "at_s": 0.0,
+                "score": 0.7,
+                "window_index": 2
+              }
+            ],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "crowd",
+          "name": "Crowd crossing (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 1,
+          "misses": 0,
+          "peak_score": 0.58,
+          "events": 1,
+          "details": {
+            "hits": [],
+            "false_positives": [
+              {
+                "at_s": 1.0,
+                "score": 0.55,
+                "window_index": 4
+              }
+            ],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "missed-fight",
+          "name": "Short scuffle missed by the model",
+          "kind": "fight",
+          "expected_fights": 1,
+          "detected": 1,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.6,
+          "events": 1,
+          "details": {
+            "hits": [
+              {
+                "event": {
+                  "at_s": 1.0,
+                  "score": 0.6,
+                  "window_index": 4
+                },
+                "fight": [
+                  2.0,
+                  5.0
+                ],
+                "latency_s": -1.0
+              }
+            ],
+            "false_positives": [],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "camera-motion",
+          "name": "Camera shake spike",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 1,
+          "misses": 0,
+          "peak_score": 0.8,
+          "events": 1,
+          "details": {
+            "hits": [],
+            "false_positives": [
+              {
+                "at_s": 2.0,
+                "score": 0.45,
+                "window_index": 6
+              }
+            ],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "single-person",
+          "name": "Single person moving fast",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 1,
+          "misses": 0,
+          "peak_score": 0.62,
+          "events": 1,
+          "details": {
+            "hits": [],
+            "false_positives": [
+              {
+                "at_s": 0.5,
+                "score": 0.62,
+                "window_index": 3
+              }
+            ],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "two-fights",
+          "name": "Two fights inside the cooldown",
+          "kind": "fight",
+          "expected_fights": 2,
+          "detected": 0,
+          "false_positives": 1,
+          "misses": 2,
+          "peak_score": 0.8,
+          "events": 1,
+          "details": {
+            "hits": [],
+            "false_positives": [
+              {
+                "at_s": 0.5,
+                "score": 0.8,
+                "window_index": 3
+              }
+            ],
+            "misses": [
+              [
+                2.0,
+                4.0
+              ],
+              [
+                8.0,
+                10.0
+              ]
+            ],
+            "events": 1
+          }
+        }
+      ]
+    },
+    {
+      "threshold": 0.45,
+      "aggregate": {
+        "scenarios": 8,
+        "expected_fights": 4,
+        "detected": 3,
+        "misses": 1,
+        "false_positives": 4,
+        "precision": 0.429,
+        "recall": 0.75,
+        "f1": 0.545
+      },
+      "results": [
+        {
+          "id": "fight-clear",
+          "name": "Clear two-person fight",
+          "kind": "fight",
+          "expected_fights": 1,
+          "detected": 1,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.91,
+          "events": 1,
+          "details": {
+            "hits": [
+              {
+                "event": {
+                  "at_s": 2.0,
+                  "score": 0.84,
+                  "window_index": 6
+                },
+                "fight": [
+                  3.0,
+                  7.0
+                ],
+                "latency_s": -1.0
+              }
+            ],
+            "false_positives": [],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "hug",
+          "name": "Two persons hugging (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 1,
+          "misses": 0,
+          "peak_score": 0.7,
+          "events": 1,
+          "details": {
+            "hits": [],
+            "false_positives": [
+              {
+                "at_s": 1.0,
+                "score": 0.66,
+                "window_index": 4
+              }
+            ],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "sports",
+          "name": "Basketball rebound (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 1,
+          "misses": 0,
+          "peak_score": 0.74,
+          "events": 1,
+          "details": {
+            "hits": [],
+            "false_positives": [
+              {
+                "at_s": 0.0,
+                "score": 0.7,
+                "window_index": 2
+              }
+            ],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "crowd",
+          "name": "Crowd crossing (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 1,
+          "misses": 0,
+          "peak_score": 0.58,
+          "events": 1,
+          "details": {
+            "hits": [],
+            "false_positives": [
+              {
+                "at_s": 1.5,
+                "score": 0.58,
+                "window_index": 5
+              }
+            ],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "missed-fight",
+          "name": "Short scuffle missed by the model",
+          "kind": "fight",
+          "expected_fights": 1,
+          "detected": 1,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.6,
+          "events": 1,
+          "details": {
+            "hits": [
+              {
+                "event": {
+                  "at_s": 1.0,
+                  "score": 0.6,
+                  "window_index": 4
+                },
+                "fight": [
+                  2.0,
+                  5.0
+                ],
+                "latency_s": -1.0
+              }
+            ],
+            "false_positives": [],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "camera-motion",
+          "name": "Camera shake spike",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.8,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "single-person",
+          "name": "Single person moving fast",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 1,
+          "misses": 0,
+          "peak_score": 0.62,
+          "events": 1,
+          "details": {
+            "hits": [],
+            "false_positives": [
+              {
+                "at_s": 1.0,
+                "score": 0.6,
+                "window_index": 4
+              }
+            ],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "two-fights",
+          "name": "Two fights inside the cooldown",
+          "kind": "fight",
+          "expected_fights": 2,
+          "detected": 1,
+          "false_positives": 0,
+          "misses": 1,
+          "peak_score": 0.8,
+          "events": 1,
+          "details": {
+            "hits": [
+              {
+                "event": {
+                  "at_s": 1.0,
+                  "score": 0.75,
+                  "window_index": 4
+                },
+                "fight": [
+                  2.0,
+                  4.0
+                ],
+                "latency_s": -1.0
+              }
+            ],
+            "false_positives": [],
+            "misses": [
+              [
+                8.0,
+                10.0
+              ]
+            ],
+            "events": 1
+          }
+        }
+      ]
+    },
+    {
+      "threshold": 0.5,
+      "aggregate": {
+        "scenarios": 8,
+        "expected_fights": 4,
+        "detected": 3,
+        "misses": 1,
+        "false_positives": 4,
+        "precision": 0.429,
+        "recall": 0.75,
+        "f1": 0.545
+      },
+      "results": [
+        {
+          "id": "fight-clear",
+          "name": "Clear two-person fight",
+          "kind": "fight",
+          "expected_fights": 1,
+          "detected": 1,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.91,
+          "events": 1,
+          "details": {
+            "hits": [
+              {
+                "event": {
+                  "at_s": 2.0,
+                  "score": 0.84,
+                  "window_index": 6
+                },
+                "fight": [
+                  3.0,
+                  7.0
+                ],
+                "latency_s": -1.0
+              }
+            ],
+            "false_positives": [],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "hug",
+          "name": "Two persons hugging (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 1,
+          "misses": 0,
+          "peak_score": 0.7,
+          "events": 1,
+          "details": {
+            "hits": [],
+            "false_positives": [
+              {
+                "at_s": 1.5,
+                "score": 0.7,
+                "window_index": 5
+              }
+            ],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "sports",
+          "name": "Basketball rebound (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 1,
+          "misses": 0,
+          "peak_score": 0.74,
+          "events": 1,
+          "details": {
+            "hits": [],
+            "false_positives": [
+              {
+                "at_s": 0.0,
+                "score": 0.7,
+                "window_index": 2
+              }
+            ],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "crowd",
+          "name": "Crowd crossing (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 1,
+          "misses": 0,
+          "peak_score": 0.58,
+          "events": 1,
+          "details": {
+            "hits": [],
+            "false_positives": [
+              {
+                "at_s": 1.5,
+                "score": 0.58,
+                "window_index": 5
+              }
+            ],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "missed-fight",
+          "name": "Short scuffle missed by the model",
+          "kind": "fight",
+          "expected_fights": 1,
+          "detected": 1,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.6,
+          "events": 1,
+          "details": {
+            "hits": [
+              {
+                "event": {
+                  "at_s": 1.5,
+                  "score": 0.58,
+                  "window_index": 5
+                },
+                "fight": [
+                  2.0,
+                  5.0
+                ],
+                "latency_s": -0.5
+              }
+            ],
+            "false_positives": [],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "camera-motion",
+          "name": "Camera shake spike",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.8,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "single-person",
+          "name": "Single person moving fast",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 1,
+          "misses": 0,
+          "peak_score": 0.62,
+          "events": 1,
+          "details": {
+            "hits": [],
+            "false_positives": [
+              {
+                "at_s": 1.0,
+                "score": 0.6,
+                "window_index": 4
+              }
+            ],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "two-fights",
+          "name": "Two fights inside the cooldown",
+          "kind": "fight",
+          "expected_fights": 2,
+          "detected": 1,
+          "false_positives": 0,
+          "misses": 1,
+          "peak_score": 0.8,
+          "events": 1,
+          "details": {
+            "hits": [
+              {
+                "event": {
+                  "at_s": 1.0,
+                  "score": 0.75,
+                  "window_index": 4
+                },
+                "fight": [
+                  2.0,
+                  4.0
+                ],
+                "latency_s": -1.0
+              }
+            ],
+            "false_positives": [],
+            "misses": [
+              [
+                8.0,
+                10.0
+              ]
+            ],
+            "events": 1
+          }
+        }
+      ]
+    },
+    {
+      "threshold": 0.55,
+      "aggregate": {
+        "scenarios": 8,
+        "expected_fights": 4,
+        "detected": 3,
+        "misses": 1,
+        "false_positives": 3,
+        "precision": 0.5,
+        "recall": 0.75,
+        "f1": 0.6
+      },
+      "results": [
+        {
+          "id": "fight-clear",
+          "name": "Clear two-person fight",
+          "kind": "fight",
+          "expected_fights": 1,
+          "detected": 1,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.91,
+          "events": 1,
+          "details": {
+            "hits": [
+              {
+                "event": {
+                  "at_s": 2.0,
+                  "score": 0.84,
+                  "window_index": 6
+                },
+                "fight": [
+                  3.0,
+                  7.0
+                ],
+                "latency_s": -1.0
+              }
+            ],
+            "false_positives": [],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "hug",
+          "name": "Two persons hugging (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 1,
+          "misses": 0,
+          "peak_score": 0.7,
+          "events": 1,
+          "details": {
+            "hits": [],
+            "false_positives": [
+              {
+                "at_s": 1.5,
+                "score": 0.7,
+                "window_index": 5
+              }
+            ],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "sports",
+          "name": "Basketball rebound (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 1,
+          "misses": 0,
+          "peak_score": 0.74,
+          "events": 1,
+          "details": {
+            "hits": [],
+            "false_positives": [
+              {
+                "at_s": 0.0,
+                "score": 0.7,
+                "window_index": 2
+              }
+            ],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "crowd",
+          "name": "Crowd crossing (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.58,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "missed-fight",
+          "name": "Short scuffle missed by the model",
+          "kind": "fight",
+          "expected_fights": 1,
+          "detected": 1,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.6,
+          "events": 1,
+          "details": {
+            "hits": [
+              {
+                "event": {
+                  "at_s": 1.5,
+                  "score": 0.58,
+                  "window_index": 5
+                },
+                "fight": [
+                  2.0,
+                  5.0
+                ],
+                "latency_s": -0.5
+              }
+            ],
+            "false_positives": [],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "camera-motion",
+          "name": "Camera shake spike",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.8,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "single-person",
+          "name": "Single person moving fast",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 1,
+          "misses": 0,
+          "peak_score": 0.62,
+          "events": 1,
+          "details": {
+            "hits": [],
+            "false_positives": [
+              {
+                "at_s": 1.5,
+                "score": 0.55,
+                "window_index": 5
+              }
+            ],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "two-fights",
+          "name": "Two fights inside the cooldown",
+          "kind": "fight",
+          "expected_fights": 2,
+          "detected": 1,
+          "false_positives": 0,
+          "misses": 1,
+          "peak_score": 0.8,
+          "events": 1,
+          "details": {
+            "hits": [
+              {
+                "event": {
+                  "at_s": 1.0,
+                  "score": 0.75,
+                  "window_index": 4
+                },
+                "fight": [
+                  2.0,
+                  4.0
+                ],
+                "latency_s": -1.0
+              }
+            ],
+            "false_positives": [],
+            "misses": [
+              [
+                8.0,
+                10.0
+              ]
+            ],
+            "events": 1
+          }
+        }
+      ]
+    },
+    {
+      "threshold": 0.6,
+      "aggregate": {
+        "scenarios": 8,
+        "expected_fights": 4,
+        "detected": 2,
+        "misses": 2,
+        "false_positives": 2,
+        "precision": 0.5,
+        "recall": 0.5,
+        "f1": 0.5
+      },
+      "results": [
+        {
+          "id": "fight-clear",
+          "name": "Clear two-person fight",
+          "kind": "fight",
+          "expected_fights": 1,
+          "detected": 1,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.91,
+          "events": 1,
+          "details": {
+            "hits": [
+              {
+                "event": {
+                  "at_s": 2.5,
+                  "score": 0.91,
+                  "window_index": 7
+                },
+                "fight": [
+                  3.0,
+                  7.0
+                ],
+                "latency_s": -0.5
+              }
+            ],
+            "false_positives": [],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "hug",
+          "name": "Two persons hugging (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 1,
+          "misses": 0,
+          "peak_score": 0.7,
+          "events": 1,
+          "details": {
+            "hits": [],
+            "false_positives": [
+              {
+                "at_s": 2.0,
+                "score": 0.63,
+                "window_index": 6
+              }
+            ],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "sports",
+          "name": "Basketball rebound (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 1,
+          "misses": 0,
+          "peak_score": 0.74,
+          "events": 1,
+          "details": {
+            "hits": [],
+            "false_positives": [
+              {
+                "at_s": 0.5,
+                "score": 0.74,
+                "window_index": 3
+              }
+            ],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "crowd",
+          "name": "Crowd crossing (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.58,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "missed-fight",
+          "name": "Short scuffle missed by the model",
+          "kind": "fight",
+          "expected_fights": 1,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 1,
+          "peak_score": 0.6,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [
+              [
+                2.0,
+                5.0
+              ]
+            ],
+            "events": 0
+          }
+        },
+        {
+          "id": "camera-motion",
+          "name": "Camera shake spike",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.8,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "single-person",
+          "name": "Single person moving fast",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.62,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "two-fights",
+          "name": "Two fights inside the cooldown",
+          "kind": "fight",
+          "expected_fights": 2,
+          "detected": 1,
+          "false_positives": 0,
+          "misses": 1,
+          "peak_score": 0.8,
+          "events": 1,
+          "details": {
+            "hits": [
+              {
+                "event": {
+                  "at_s": 1.0,
+                  "score": 0.75,
+                  "window_index": 4
+                },
+                "fight": [
+                  2.0,
+                  4.0
+                ],
+                "latency_s": -1.0
+              }
+            ],
+            "false_positives": [],
+            "misses": [
+              [
+                8.0,
+                10.0
+              ]
+            ],
+            "events": 1
+          }
+        }
+      ]
+    },
+    {
+      "threshold": 0.65,
+      "aggregate": {
+        "scenarios": 8,
+        "expected_fights": 4,
+        "detected": 2,
+        "misses": 2,
+        "false_positives": 1,
+        "precision": 0.667,
+        "recall": 0.5,
+        "f1": 0.571
+      },
+      "results": [
+        {
+          "id": "fight-clear",
+          "name": "Clear two-person fight",
+          "kind": "fight",
+          "expected_fights": 1,
+          "detected": 1,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.91,
+          "events": 1,
+          "details": {
+            "hits": [
+              {
+                "event": {
+                  "at_s": 2.5,
+                  "score": 0.91,
+                  "window_index": 7
+                },
+                "fight": [
+                  3.0,
+                  7.0
+                ],
+                "latency_s": -0.5
+              }
+            ],
+            "false_positives": [],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "hug",
+          "name": "Two persons hugging (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.7,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "sports",
+          "name": "Basketball rebound (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 1,
+          "misses": 0,
+          "peak_score": 0.74,
+          "events": 1,
+          "details": {
+            "hits": [],
+            "false_positives": [
+              {
+                "at_s": 1.0,
+                "score": 0.71,
+                "window_index": 4
+              }
+            ],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "crowd",
+          "name": "Crowd crossing (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.58,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "missed-fight",
+          "name": "Short scuffle missed by the model",
+          "kind": "fight",
+          "expected_fights": 1,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 1,
+          "peak_score": 0.6,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [
+              [
+                2.0,
+                5.0
+              ]
+            ],
+            "events": 0
+          }
+        },
+        {
+          "id": "camera-motion",
+          "name": "Camera shake spike",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.8,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "single-person",
+          "name": "Single person moving fast",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.62,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "two-fights",
+          "name": "Two fights inside the cooldown",
+          "kind": "fight",
+          "expected_fights": 2,
+          "detected": 1,
+          "false_positives": 0,
+          "misses": 1,
+          "peak_score": 0.8,
+          "events": 1,
+          "details": {
+            "hits": [
+              {
+                "event": {
+                  "at_s": 1.0,
+                  "score": 0.75,
+                  "window_index": 4
+                },
+                "fight": [
+                  2.0,
+                  4.0
+                ],
+                "latency_s": -1.0
+              }
+            ],
+            "false_positives": [],
+            "misses": [
+              [
+                8.0,
+                10.0
+              ]
+            ],
+            "events": 1
+          }
+        }
+      ]
+    },
+    {
+      "threshold": 0.7,
+      "aggregate": {
+        "scenarios": 8,
+        "expected_fights": 4,
+        "detected": 2,
+        "misses": 2,
+        "false_positives": 1,
+        "precision": 0.667,
+        "recall": 0.5,
+        "f1": 0.571
+      },
+      "results": [
+        {
+          "id": "fight-clear",
+          "name": "Clear two-person fight",
+          "kind": "fight",
+          "expected_fights": 1,
+          "detected": 1,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.91,
+          "events": 1,
+          "details": {
+            "hits": [
+              {
+                "event": {
+                  "at_s": 2.5,
+                  "score": 0.91,
+                  "window_index": 7
+                },
+                "fight": [
+                  3.0,
+                  7.0
+                ],
+                "latency_s": -0.5
+              }
+            ],
+            "false_positives": [],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "hug",
+          "name": "Two persons hugging (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.7,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "sports",
+          "name": "Basketball rebound (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 1,
+          "misses": 0,
+          "peak_score": 0.74,
+          "events": 1,
+          "details": {
+            "hits": [],
+            "false_positives": [
+              {
+                "at_s": 1.0,
+                "score": 0.71,
+                "window_index": 4
+              }
+            ],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "crowd",
+          "name": "Crowd crossing (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.58,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "missed-fight",
+          "name": "Short scuffle missed by the model",
+          "kind": "fight",
+          "expected_fights": 1,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 1,
+          "peak_score": 0.6,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [
+              [
+                2.0,
+                5.0
+              ]
+            ],
+            "events": 0
+          }
+        },
+        {
+          "id": "camera-motion",
+          "name": "Camera shake spike",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.8,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "single-person",
+          "name": "Single person moving fast",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.62,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "two-fights",
+          "name": "Two fights inside the cooldown",
+          "kind": "fight",
+          "expected_fights": 2,
+          "detected": 1,
+          "false_positives": 0,
+          "misses": 1,
+          "peak_score": 0.8,
+          "events": 1,
+          "details": {
+            "hits": [
+              {
+                "event": {
+                  "at_s": 1.0,
+                  "score": 0.75,
+                  "window_index": 4
+                },
+                "fight": [
+                  2.0,
+                  4.0
+                ],
+                "latency_s": -1.0
+              }
+            ],
+            "false_positives": [],
+            "misses": [
+              [
+                8.0,
+                10.0
+              ]
+            ],
+            "events": 1
+          }
+        }
+      ]
+    },
+    {
+      "threshold": 0.75,
+      "aggregate": {
+        "scenarios": 8,
+        "expected_fights": 4,
+        "detected": 1,
+        "misses": 3,
+        "false_positives": 0,
+        "precision": 1.0,
+        "recall": 0.25,
+        "f1": 0.4
+      },
+      "results": [
+        {
+          "id": "fight-clear",
+          "name": "Clear two-person fight",
+          "kind": "fight",
+          "expected_fights": 1,
+          "detected": 1,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.91,
+          "events": 1,
+          "details": {
+            "hits": [
+              {
+                "event": {
+                  "at_s": 3.0,
+                  "score": 0.89,
+                  "window_index": 8
+                },
+                "fight": [
+                  3.0,
+                  7.0
+                ],
+                "latency_s": 0.0
+              }
+            ],
+            "false_positives": [],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "hug",
+          "name": "Two persons hugging (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.7,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "sports",
+          "name": "Basketball rebound (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.74,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "crowd",
+          "name": "Crowd crossing (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.58,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "missed-fight",
+          "name": "Short scuffle missed by the model",
+          "kind": "fight",
+          "expected_fights": 1,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 1,
+          "peak_score": 0.6,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [
+              [
+                2.0,
+                5.0
+              ]
+            ],
+            "events": 0
+          }
+        },
+        {
+          "id": "camera-motion",
+          "name": "Camera shake spike",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.8,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "single-person",
+          "name": "Single person moving fast",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.62,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "two-fights",
+          "name": "Two fights inside the cooldown",
+          "kind": "fight",
+          "expected_fights": 2,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 2,
+          "peak_score": 0.8,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [
+              [
+                2.0,
+                4.0
+              ],
+              [
+                8.0,
+                10.0
+              ]
+            ],
+            "events": 0
+          }
+        }
+      ]
+    },
+    {
+      "threshold": 0.8,
+      "aggregate": {
+        "scenarios": 8,
+        "expected_fights": 4,
+        "detected": 1,
+        "misses": 3,
+        "false_positives": 0,
+        "precision": 1.0,
+        "recall": 0.25,
+        "f1": 0.4
+      },
+      "results": [
+        {
+          "id": "fight-clear",
+          "name": "Clear two-person fight",
+          "kind": "fight",
+          "expected_fights": 1,
+          "detected": 1,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.91,
+          "events": 1,
+          "details": {
+            "hits": [
+              {
+                "event": {
+                  "at_s": 3.0,
+                  "score": 0.89,
+                  "window_index": 8
+                },
+                "fight": [
+                  3.0,
+                  7.0
+                ],
+                "latency_s": 0.0
+              }
+            ],
+            "false_positives": [],
+            "misses": [],
+            "events": 1
+          }
+        },
+        {
+          "id": "hug",
+          "name": "Two persons hugging (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.7,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "sports",
+          "name": "Basketball rebound (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.74,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "crowd",
+          "name": "Crowd crossing (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.58,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "missed-fight",
+          "name": "Short scuffle missed by the model",
+          "kind": "fight",
+          "expected_fights": 1,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 1,
+          "peak_score": 0.6,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [
+              [
+                2.0,
+                5.0
+              ]
+            ],
+            "events": 0
+          }
+        },
+        {
+          "id": "camera-motion",
+          "name": "Camera shake spike",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.8,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "single-person",
+          "name": "Single person moving fast",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.62,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "two-fights",
+          "name": "Two fights inside the cooldown",
+          "kind": "fight",
+          "expected_fights": 2,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 2,
+          "peak_score": 0.8,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [
+              [
+                2.0,
+                4.0
+              ],
+              [
+                8.0,
+                10.0
+              ]
+            ],
+            "events": 0
+          }
+        }
+      ]
+    },
+    {
+      "threshold": 0.85,
+      "aggregate": {
+        "scenarios": 8,
+        "expected_fights": 4,
+        "detected": 0,
+        "misses": 4,
+        "false_positives": 0,
+        "precision": 1.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "results": [
+        {
+          "id": "fight-clear",
+          "name": "Clear two-person fight",
+          "kind": "fight",
+          "expected_fights": 1,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 1,
+          "peak_score": 0.91,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [
+              [
+                3.0,
+                7.0
+              ]
+            ],
+            "events": 0
+          }
+        },
+        {
+          "id": "hug",
+          "name": "Two persons hugging (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.7,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "sports",
+          "name": "Basketball rebound (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.74,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "crowd",
+          "name": "Crowd crossing (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.58,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "missed-fight",
+          "name": "Short scuffle missed by the model",
+          "kind": "fight",
+          "expected_fights": 1,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 1,
+          "peak_score": 0.6,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [
+              [
+                2.0,
+                5.0
+              ]
+            ],
+            "events": 0
+          }
+        },
+        {
+          "id": "camera-motion",
+          "name": "Camera shake spike",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.8,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "single-person",
+          "name": "Single person moving fast",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.62,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "two-fights",
+          "name": "Two fights inside the cooldown",
+          "kind": "fight",
+          "expected_fights": 2,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 2,
+          "peak_score": 0.8,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [
+              [
+                2.0,
+                4.0
+              ],
+              [
+                8.0,
+                10.0
+              ]
+            ],
+            "events": 0
+          }
+        }
+      ]
+    },
+    {
+      "threshold": 0.9,
+      "aggregate": {
+        "scenarios": 8,
+        "expected_fights": 4,
+        "detected": 0,
+        "misses": 4,
+        "false_positives": 0,
+        "precision": 1.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "results": [
+        {
+          "id": "fight-clear",
+          "name": "Clear two-person fight",
+          "kind": "fight",
+          "expected_fights": 1,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 1,
+          "peak_score": 0.91,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [
+              [
+                3.0,
+                7.0
+              ]
+            ],
+            "events": 0
+          }
+        },
+        {
+          "id": "hug",
+          "name": "Two persons hugging (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.7,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "sports",
+          "name": "Basketball rebound (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.74,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "crowd",
+          "name": "Crowd crossing (false-alarm trap)",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.58,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "missed-fight",
+          "name": "Short scuffle missed by the model",
+          "kind": "fight",
+          "expected_fights": 1,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 1,
+          "peak_score": 0.6,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [
+              [
+                2.0,
+                5.0
+              ]
+            ],
+            "events": 0
+          }
+        },
+        {
+          "id": "camera-motion",
+          "name": "Camera shake spike",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.8,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "single-person",
+          "name": "Single person moving fast",
+          "kind": "no-fight",
+          "expected_fights": 0,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 0,
+          "peak_score": 0.62,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [],
+            "events": 0
+          }
+        },
+        {
+          "id": "two-fights",
+          "name": "Two fights inside the cooldown",
+          "kind": "fight",
+          "expected_fights": 2,
+          "detected": 0,
+          "false_positives": 0,
+          "misses": 2,
+          "peak_score": 0.8,
+          "events": 0,
+          "details": {
+            "hits": [],
+            "false_positives": [],
+            "misses": [
+              [
+                2.0,
+                4.0
+              ],
+              [
+                8.0,
+                10.0
+              ]
+            ],
+            "events": 0
+          }
+        }
+      ]
+    }
+  ]
+}
