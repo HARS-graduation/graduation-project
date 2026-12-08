@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentinel Fight - alert console</title>
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark">H</div>
+      <div class="brand-text">HARS<span>fight alert console</span></div>
+    </div>
+    <div class="env">
+      <span class="mode-pill" id="modePill">MOCK</span>
+      <span class="build">v0.1 test build</span>
+    </div>
+    <div class="top-right">
+      <div class="stat"><span>CHANNEL</span><b id="topChannel">connecting</b></div>
+      <div class="stat"><span>API</span><b id="topLatency">-- ms</b></div>
+      <div class="stat"><span>SYNC</span><b id="topSync">--</b></div>
+      <div class="wallclock" id="wallClock">--:--:--</div>
+      <div class="who">operator<br><b>M. Ezzat</b></div>
+    </div>
+  </header>
+
+  <div class="dashboard">
+    <aside class="rail">
+      <div class="rail-head"><span>Cameras</span><b id="camCount">4</b></div>
+      <div class="camera-list" id="cameraList"></div>
+
+      <section class="rail-card">
+        <div class="rail-title">Alert sensitivity <span class="tag" id="sensBadge">Standard</span></div>
+        <input id="sensitivity" class="slider" type="range" min="0" max="100" step="5" value="50"
+               aria-label="Alert sensitivity">
+        <div class="scale"><span>Fewer alerts</span><span>Higher recall</span></div>
+        <div class="threshold">Show fights scoring <b id="thresholdValue">65%</b> or higher</div>
+        <div class="presets" id="presets">
+          <button type="button" data-sens="20">Low</button>
+          <button type="button" data-sens="50" class="on">Standard</button>
+          <button type="button" data-sens="80">High</button>
+        </div>
+        <div class="hidden-count" id="hiddenCount">0 alerts below this threshold</div>
+      </section>
+
+      <section class="rail-card">
+        <div class="rail-title">Legend</div>
+        <div class="legend"><i class="sw involved"></i> Involved person <b></b></div>
+        <div class="legend"><i class="sw other"></i> Other person</div>
+        <div class="legend"><i class="dot new"></i> New alert</div>
+        <div class="legend"><i class="dot confirmed"></i> Confirmed</div>
+        <div class="legend"><i class="dot dismissed"></i> Dismissed / false alarm</div>
+      </section>
+
+      <div class="rail-note">
+        <b>Shortcuts</b>
+        <span><kbd>Space</kbd> play / pause</span>
+        <span><kbd>&larr;</kbd> <kbd>&rarr;</kbd> step one frame</span>
+        <span><kbd>&uarr;</kbd> <kbd>&darr;</kbd> previous / next alert</span>
+        <span><kbd>Esc</kbd> clear selection</span>
+      </div>
+    </aside>
+
+    <main class="center">
+      <div class="viewbar">
+        <div class="view-title">
+          <h1 id="feedTitle">Main Corridor</h1>
+          <p id="feedMeta">Building A &middot; CAM-002</p>
+        </div>
+        <div class="view-badges">
+          <span class="badge live" id="feedBadge"><i></i>REPLAY</span>
+          <span class="badge" id="feedClock">--:--:--</span>
+          <span class="badge mock" id="sourceBadge">MOCK FEED</span>
+        </div>
+      </div>
+
+      <section class="player-shell">
+        <div class="player" id="player">
+          <img id="feed" alt="Camera feed">
+          <canvas id="overlay" aria-label="Fight highlight overlay"></canvas>
+          <div class="player-state" id="playerState">
+            <span class="spinner"></span>
+            <p>Loading replay feed</p>
+          </div>
+          <div class="fight-banner" id="fightBanner" hidden>
+            <b>FIGHT</b><span id="bannerText"></span>
+          </div>
+          <div class="stamp" id="stamp">--:--:--</div>
+          <div class="cam-tag"><span class="rec"></span><span id="camTag">CAM-002</span></div>
+          <div class="overlay-hint" id="overlayHint">Select a fight alert to highlight involved persons</div>
+          <div class="stream-banner" id="streamBanner" hidden></div>
+        </div>
+      </section>
+
+      <div class="controls">
+        <button id="playBtn" class="ctrl primary" type="button">Pause</button>
+        <button id="prevBtn" class="ctrl icon" type="button" aria-label="Previous frame">&minus;1f</button>
+        <button id="nextBtn" class="ctrl icon" type="button" aria-label="Next frame">+1f</button>
+        <input id="seek" class="seek" type="range" min="0" max="7.1" step="0.1" value="0"
+               aria-label="Replay position">
+        <span class="timecode" id="timecode">00:00.0 / 00:07.1</span>
+        <select id="speed" class="speed" aria-label="Playback speed">
+          <option value="0.5">0.5&times;</option>
+          <option value="1" selected>1&times;</option>
+          <option value="2">2&times;</option>
+        </select>
+        <button id="liveBtn" class="ctrl ghost" type="button">Back to live</button>
+      </div>
+
+      <section class="panel detail-panel" id="detailPanel">
+        <div class="detail-empty" id="detailEmpty">
+          <b>No alert selected</b>
+          <span>Pick an alert from the list or timeline. The replay jumps to the event and highlights the involved track IDs.</span>
+        </div>
+        <div class="detail-body" id="detailBody" hidden>
+          <div class="detail-head">
+            <span class="severity" id="detailSeverity">HIGH</span>
+            <h2 id="detailTitle">Fight on Main Corridor</h2>
+            <span class="status-badge" id="detailStatus">New</span>
+            <span class="grow"></span>
+            <span class="event-id" id="detailId">EVT-1001</span>
+          </div>
+          <div class="detail-grid">
+            <div><span>Score</span><b id="detailScore">93%</b></div>
+            <div><span>Time</span><b id="detailTime">10:15:02</b></div>
+            <div><span>Camera</span><b id="detailCamera">CAM-002</b></div>
+            <div><span>Involved</span><b id="detailPeople">T-201, T-202</b></div>
+          </div>
+          <p class="reason" id="detailReason"></p>
+          <div class="detail-actions">
+            <button class="act ok" type="button" data-decision="confirmed" id="confirmBtn">Confirm fight</button>
+            <button class="act no" type="button" data-decision="dismissed" id="dismissBtn">Dismiss as false alarm</button>
+            <button class="act ghost" type="button" id="copyIdBtn">Copy event ID</button>
+            <span class="decision-note" id="decisionNote"></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel alerts-panel">
+        <div class="phead">
+          <h2>Fight alerts</h2>
+          <span class="count" id="alertCount">0 shown</span>
+          <div class="phead-tools">
+            <div class="filters" id="statusFilters">
+              <button class="chip on" type="button" data-status="all">All</button>
+              <button class="chip" type="button" data-status="new">New</button>
+              <button class="chip" type="button" data-status="confirmed">Confirmed</button>
+              <button class="chip" type="button" data-status="dismissed">Dismissed</button>
+            </div>
+            <input id="search" class="search" type="search" placeholder="Search camera, reason, track" aria-label="Search alerts">
+            <button id="refreshBtn" class="btn-s" type="button">Refresh</button>
+            <button id="simBtn" class="btn-s primary" type="button" title="Push one mock fight alert">Simulate live alert</button>
+          </div>
+        </div>
+        <div class="alist" id="alertList" aria-live="polite"></div>
+        <div class="empty" id="empty" hidden>
+          <b>No fight alerts at this sensitivity</b>
+          <span>Lower the threshold or clear the filters. Alerts below the threshold stay loaded but hidden.</span>
+        </div>
+      </section>
+    </main>
+
+    <aside class="right">
+      <section class="panel timeline-panel">
+        <div class="phead">
+          <h2>Event timeline</h2>
+          <span class="count" id="timelineCount">0 events</span>
+        </div>
+        <div class="timeline" id="timeline"></div>
+        <div class="empty small" id="timelineEmpty" hidden>No events in the current window.</div>
+      </section>
+
+      <section class="panel health-panel">
+        <div class="phead"><h2>Connection</h2><span class="count" id="healthBadge">checking</span></div>
+        <div class="health">
+          <div class="kv"><span>Channel</span><b id="channelValue">connecting</b></div>
+          <div class="kv"><span>Last sync</span><b id="lastSyncValue">--</b></div>
+          <div class="kv"><span>API latency</span><b id="latencyValue">-- ms</b></div>
+          <div class="kv"><span>Poll interval</span><b id="pollValue">--</b></div>
+          <div class="kv"><span>Visible / loaded</span><b id="visibleValue">0 / 0</b></div>
+        </div>
+        <div class="error-box" id="errorBox" hidden>
+          <b id="errorTitle">Backend unreachable</b>
+          <p id="errorText"></p>
+          <button id="retryBtn" class="btn-s" type="button">Retry now</button>
+        </div>
+        <div class="note" id="channelNote">Push channel is optional. The console falls back to polling without losing data.</div>
+      </section>
+    </aside>
+  </div>
+
+  <footer class="statusbar">
+    <span>F5.1 - F5.5 frontend package &middot; mock replay + live backend adapter</span>
+    <span id="footerMode">mock data &middot; no persistence</span>
+    <span>M. Ezzat &middot; 8 Dec 2026</span>
+  </footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="data/scene.js"></script>
+<script src="assets/fight-model.js"></script>
+<script src="assets/fight-api.js"></script>
+<script src="assets/fight-overlay.js"></script>
+<script src="assets/mock-data.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

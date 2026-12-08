@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fight console - UI checks</title>
+<style>
+  :root { --ink:#1b2430; --muted:#6b7280; --line:#dfe3e8; --red:#c62828; --green:#1e7b4f; --amber:#a86500; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#f3f4f6; color:var(--ink); font:13px/1.45 "Segoe UI",system-ui,Arial,sans-serif; }
+  .wrap { max-width:1180px; margin:0 auto; padding:18px; }
+  h1 { font-size:18px; margin:0 0 2px; }
+  p.sub { margin:0 0 14px; color:var(--muted); font-size:11.5px; }
+  .summary { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  .stat { background:#fff; border:1px solid var(--line); border-radius:7px; padding:9px 12px; min-width:120px; }
+  .stat span { display:block; font-size:9px; letter-spacing:.6px; text-transform:uppercase; color:var(--muted); }
+  .stat b { font-size:18px; font-variant-numeric:tabular-nums; }
+  .stat.pass b { color:var(--green); }
+  .stat.fail b { color:var(--red); }
+  table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line); border-radius:7px; overflow:hidden; }
+  th,td { text-align:left; padding:7px 9px; border-bottom:1px solid #eef1f4; vertical-align:top; font-size:11px; }
+  th { background:#f8f9fb; font-size:9.5px; letter-spacing:.5px; text-transform:uppercase; color:var(--muted); }
+  tr:last-child td { border-bottom:0; }
+  td.id { font-family:Consolas,monospace; white-space:nowrap; }
+  td.status { font-weight:700; white-space:nowrap; }
+  td.status.pass { color:var(--green); }
+  td.status.fail { color:var(--red); }
+  td.detail { color:var(--muted); }
+  iframe { width:100%; height:760px; border:1px solid var(--line); border-radius:7px; background:#fff; margin-top:14px; }
+  .hint { font-size:10.5px; color:var(--muted); margin-top:6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Fight console - frontend UI checks</h1>
+  <p class="sub">F5.1 - F5.5 and F6.3 evidence. The suite drives the real console in an iframe and checks the DOM, store and overlay. No backend is required for mock checks.</p>
+  <div class="summary">
+    <div class="stat"><span>Checks</span><b id="total">0</b></div>
+    <div class="stat pass"><span>Pass</span><b id="pass">0</b></div>
+    <div class="stat fail"><span>Fail</span><b id="fail">0</b></div>
+    <div class="stat"><span>Run time</span><b id="elapsed">--</b></div>
+  </div>
+  <table>
+    <thead><tr><th>ID</th><th>Check</th><th>Status</th><th>Detail</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div class="hint" id="hint">Running...</div>
+  <iframe id="frame" title="Console under test" src="index.html?select=EVT-1001&paused=1&frame=20"></iframe>
+</div>
+<script>
+(function () {
+  "use strict";
+  var results = [];
+  var started = Date.now();
+  var frame = document.getElementById("frame");
+
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  function doc() {
+    try { return frame.contentDocument; } catch (e) { return null; }
+  }
+  function win() {
+    try { return frame.contentWindow; } catch (e) { return null; }
+  }
+
+  function waitFor(fn, timeout) {
+    timeout = timeout || 6000;
+    var begin = Date.now();
+    return new Promise(function (resolve, reject) {
+      (function poll() {
+        var value;
+        try { value = fn(); } catch (error) { value = false; }
+        if (value) return resolve(value);
+        if (Date.now() - begin > timeout) {
+          return reject(new Error("timeout after " + timeout + " ms"));
+        }
+        setTimeout(poll, 60);
+      })();
+    });
+  }
+
+  function load(query) {
+    return new Promise(function (resolve, reject) {
+      var target = "index.html" + (query || "");
+      var done = false;
+      frame.onload = function () {
+        done = true;
+        resolve();
+      };
+      frame.src = target;
+      setTimeout(function () {
+        if (!done) reject(new Error("iframe load timeout: " + target));
+      }, 8000);
+    }).then(function () {
+      return waitFor(function () {
+        var body = doc() && doc().body;
+        return body && body.dataset && body.dataset.ready;
+      }, 8000);
+    });
+  }
+
+  function text(id) {
+    var node = doc().getElementById(id);
+    return node ? node.textContent.trim() : null;
+  }
+
+  function check(id, name, fn) {
+    return Promise.resolve()
+      .then(fn)
+      .then(function (detail) {
+        results.push({ id: id, name: name, status: "pass", detail: detail || "" });
+      })
+      .catch(function (error) {
+        results.push({ id: id, name: name, status: "fail", detail: error.message });
+      })
+      .then(render);
+  }
+
+  function assert(condition, message) {
+    if (!condition) throw new Error(message);
+  }
+
+  function render() {
+    var pass = results.filter(function (r) { return r.status === "pass"; }).length;
+    var fail = results.length - pass;
+    document.getElementById("total").textContent = results.length;
+    document.getElementById("pass").textContent = pass;
+    document.getElementById("fail").textContent = fail;
+    document.getElementById("elapsed").textContent = ((Date.now() - started) / 1000).toFixed(1) + " s";
+    document.getElementById("rows").innerHTML = results.map(function (row) {
+      return "<tr><td class=\"id\">" + row.id + "</td><td>" + row.name +
+        "</td><td class=\"status " + row.status + "\">" + row.status.toUpperCase() +
+        "</td><td class=\"detail\">" + String(row.detail).replace(/&/g, "&amp;").replace(/</g, "&lt;") + "</td></tr>";
+    }).join("");
+  }
+
+  async function run() {
+    await load("?select=EVT-1001&paused=1&frame=20");
+
+    await check("UI-01", "Initial load renders the selected fight", function () {
+      var state = win().__fightConsole.state;
+      assert(doc().body.dataset.ready === "1", "data-ready is not 1");
+      assert(state.alerts.length === 7, "expected 7 loaded alerts, got " + state.alerts.length);
+      assert(win().__fightConsole.visible().length === 4, "expected 4 visible at 65%, got " + win().__fightConsole.visible().length);
+      assert(state.selectedId === "EVT-1001", "selected " + state.selectedId);
+      assert(text("detailScore") === "93%", "score " + text("detailScore"));
+      assert(text("detailPeople") === "T-201, T-202", "people " + text("detailPeople"));
+      return "7 loaded, 4 visible, EVT-1001 selected";
+    });
+
+    await check("UI-02", "Overlay highlights exactly the involved tracks", function () {
+      var plan = win().__fightConsole.overlayPlan();
+      assert(plan && plan.boxes.length === 3, "expected 3 boxes, got " + (plan ? plan.boxes.length : 0));
+      assert(plan.involvedCount === 2, "expected 2 involved, got " + plan.involvedCount);
+      assert(plan.link !== null, "no connector between involved boxes");
+      assert(plan.boxes.filter(function (b) { return b.kind === "other"; }).length === 1, "bystander not muted");
+      var banner = doc().getElementById("fightBanner");
+      assert(!banner.hidden, "fight banner is hidden");
+      assert(banner.textContent.indexOf("2 involved") !== -1, "banner text " + banner.textContent);
+      return "2 involved + 1 other, banner visible";
+    });
+
+    await check("UI-03", "Timeline groups events by minute and keeps selection", function () {
+      var groups = doc().querySelectorAll("#timeline .tgroup");
+      assert(groups.length === 4, "expected 4 minute groups, got " + groups.length);
+      assert(text("timelineCount") === "4 events", "timeline count " + text("timelineCount"));
+      var selected = doc().querySelector("#timeline .tevent.selected");
+      assert(selected && selected.dataset.select === "EVT-1001", "selected timeline row missing");
+      return "4 groups, selected row linked to EVT-1001";
+    });
+
+    await check("UI-04", "Sensitivity 0 hides low-score alerts", function () {
+      var slider = doc().getElementById("sensitivity");
+      slider.value = "0";
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+      return waitFor(function () {
+        return text("alertCount") === "1 shown / 7 loaded";
+      }).then(function () {
+        assert(text("thresholdValue") === "90%", "threshold " + text("thresholdValue"));
+        assert(text("hiddenCount") === "6 alerts below this threshold", "hidden " + text("hiddenCount"));
+        assert(win().__fightConsole.visible().length === 1, "visible count mismatch");
+        return "1 shown, 6 hidden, threshold 90%";
+      });
+    });
+
+    await check("UI-05", "Sensitivity 100 reveals the lowest-scoring fight", function () {
+      var slider = doc().getElementById("sensitivity");
+      slider.value = "100";
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+      return waitFor(function () {
+        return text("alertCount") === "6 shown / 7 loaded";
+      }).then(function () {
+        assert(text("thresholdValue") === "40%", "threshold " + text("thresholdValue"));
+        assert(text("hiddenCount") === "1 alert below this threshold", "hidden " + text("hiddenCount"));
+        return "6 shown, 1 outside the 40% floor";
+      });
+    });
+
+    await check("UI-06", "Camera and status filters combine", function () {
+      var slider = doc().getElementById("sensitivity");
+      slider.value = "50";
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+      doc().querySelector('[data-cam="CAM-002"]').click();
+      doc().querySelector('[data-status="confirmed"]').click();
+      return waitFor(function () {
+        return text("alertCount") === "1 shown / 7 loaded";
+      }).then(function () {
+        var cards = doc().querySelectorAll("#alertList .alert");
+        assert(cards.length === 1, "expected 1 confirmed CAM-002 card, got " + cards.length);
+        assert(cards[0].dataset.id === "EVT-1002", "wrong card " + cards[0].dataset.id);
+        doc().querySelector('[data-cam="all"]').click();
+        doc().querySelector('[data-status="all"]').click();
+        return "CAM-002 + confirmed = EVT-1002";
+      });
+    });
+
+    await check("UI-07", "Search matches camera, reason and track id", function () {
+      var search = doc().getElementById("search");
+      search.value = "parking";
+      search.dispatchEvent(new Event("input", { bubbles: true }));
+      return waitFor(function () {
+        return text("alertCount").indexOf("1 shown") === 0;
+      }).then(function () {
+        var card = doc().querySelector("#alertList .alert");
+        assert(card && card.dataset.id === "EVT-1005", "search result " + (card && card.dataset.id));
+        search.value = "";
+        search.dispatchEvent(new Event("input", { bubbles: true }));
+        return waitFor(function () {
+          return text("alertCount").indexOf("4 shown") === 0;
+        }).then(function () {
+          return "parking matched EVT-1005";
+        });
+      });
+    });
+
+    await check("UI-08", "Confirm decision updates the card and locks the buttons", function () {
+      win().__fightConsole.select("EVT-1001");
+      doc().getElementById("confirmBtn").click();
+      return waitFor(function () {
+        var card = doc().querySelector('#alertList .alert[data-id="EVT-1001"]');
+        return text("detailStatus") === "Confirmed" && card && card.classList.contains("confirmed");
+      }).then(function () {
+        var card = doc().querySelector('#alertList .alert[data-id="EVT-1001"]');
+        assert(card && card.classList.contains("confirmed"), "card not marked confirmed");
+        assert(doc().getElementById("confirmBtn").disabled, "confirm button still enabled");
+        assert(text("decisionNote").indexOf("Confirmed") === 0, "decision note " + text("decisionNote"));
+        return "confirmed, buttons disabled, card updated";
+      });
+    });
+
+    await check("UI-09", "Simulate live alert prepends one event", function () {
+      var before = win().__fightConsole.state.alerts.length;
+      doc().getElementById("simBtn").click();
+      return waitFor(function () {
+        return win().__fightConsole.state.alerts.length === before + 1;
+      }).then(function () {
+        var newest = win().__fightConsole.state.alerts[0];
+        assert(newest.event_id.indexOf("EVT-LIVE-") === 0, "newest " + newest.event_id);
+        assert(text("alertCount").indexOf("5 shown") === 0, "count " + text("alertCount"));
+        assert(doc().getElementById("toast").classList.contains("show"), "toast not shown");
+        return "live event " + newest.event_id + " added";
+      });
+    });
+
+    await check("UI-10", "Keyboard selection moves through visible alerts", function () {
+      win().__fightConsole.select("EVT-1001");
+      var before = win().__fightConsole.state.selectedId;
+      doc().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+      return waitFor(function () {
+        return win().__fightConsole.state.selectedId !== before;
+      }).then(function () {
+        return "selection moved from " + before + " to " + win().__fightConsole.state.selectedId;
+      });
+    });
+
+    await check("UI-11", "Offline backend shows a recoverable error, data stays", async function () {
+      await load("?mode=mock&fail=offline");
+      assert(doc().body.dataset.ready === "error", "data-ready " + doc().body.dataset.ready);
+      assert(!doc().getElementById("errorBox").hidden, "error box hidden");
+      assert(text("errorTitle") === "Backend unreachable", "error title " + text("errorTitle"));
+      assert(text("healthBadge") === "degraded", "health badge " + text("healthBadge"));
+      assert(doc().getElementById("retryBtn"), "retry button missing");
+      return "error box + retry visible";
+    });
+
+    await check("UI-12", "HTTP mode with no backend fails safely", async function () {
+      await load("?mode=http&api=http://127.0.0.1:59999&timeout=250");
+      assert(doc().body.dataset.ready === "error", "data-ready " + doc().body.dataset.ready);
+      assert(text("errorTitle") === "Backend unreachable", "error title " + text("errorTitle"));
+      assert(text("modePill") === "LIVE API", "mode pill " + text("modePill"));
+      assert(doc().getElementById("toast"), "page crashed");
+      return "HTTP adapter reported unreachable, no crash";
+    });
+
+    await check("UI-13", "Dismissed alert cannot be decided again", async function () {
+      await load("?select=EVT-1003&sensitivity=100&paused=1");
+      assert(text("detailStatus") === "Dismissed", "status " + text("detailStatus"));
+      assert(doc().getElementById("confirmBtn").disabled, "confirm enabled on dismissed alert");
+      assert(doc().getElementById("dismissBtn").disabled, "dismiss enabled on dismissed alert");
+      return "dismissed alert locked";
+    });
+
+    await check("UI-14", "Small viewport keeps the alert panel usable", async function () {
+      frame.style.width = "760px";
+      frame.style.height = "900px";
+      await load("?select=EVT-1001&paused=1");
+      assert(doc().querySelector(".dashboard"), "dashboard missing");
+      var grid = getComputedStyle(doc().querySelector(".dashboard")).gridTemplateColumns;
+      assert(grid.split(" ").length <= 2, "unexpected grid " + grid);
+      assert(doc().getElementById("alertList").children.length >= 1, "no alert cards");
+      frame.style.width = "100%";
+      frame.style.height = "760px";
+      return "stacked layout at 760 px";
+    });
+
+    var pass = results.filter(function (r) { return r.status === "pass"; }).length;
+    document.getElementById("hint").textContent =
+      "Finished: " + pass + " pass, " + (results.length - pass) + " fail.";
+    window.__results = results;
+    window.__done = true;
+  }
+
+  run().catch(function (error) {
+    results.push({ id: "RUN", name: "Runner", status: "fail", detail: error.message });
+    render();
+    window.__results = results;
+    window.__done = true;
+  });
+})();
+</script>
+</body>
+</html>
