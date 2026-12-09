@@ -1,0 +1,9 @@
+video,start_sec,end_sec,label
+a.mp4,0,20,non_fight
+a.mp4,20,30,fight
+a.mp4,30,60,non_fight
+a.mp4,60,70,uncertain
+a.mp4,70,100,non_fight
+b.mp4,0,10,non_fight
+b.mp4,10,14,fight
+b.mp4,14,50,non_fight
