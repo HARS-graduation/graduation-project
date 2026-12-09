@@ -1,0 +1,8 @@
+clip_id,label,negative_subtype
+c1,fight,
+c2,fight,
+c3,fight,
+c4,non_fight,hug
+c5,non_fight,normal
+c6,non_fight,normal
+c7,uncertain,
