@@ -1,0 +1,725 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://horus.local/api/fight.schema.json",
+  "title": "HORUS Fight Detection Event API Contract",
+  "description": "Fight detection events produced by the AI pipeline and consumed by the dashboard. The contract covers ingestion, listing, retrieval, review updates and the live WebSocket alert envelope.",
+  "type": "object",
+  "properties": {
+    "ingest_request": {
+      "$ref": "#/$defs/FightEvent"
+    },
+    "ingest_response": {
+      "$ref": "#/$defs/FightIngestResponse"
+    },
+    "event": {
+      "$ref": "#/$defs/FightEventOut"
+    },
+    "list_response": {
+      "$ref": "#/$defs/FightListResponse"
+    },
+    "update_request": {
+      "$ref": "#/$defs/FightReviewUpdate"
+    },
+    "ws_alert": {
+      "$ref": "#/$defs/FightAlertEnvelope"
+    },
+    "error": {
+      "$ref": "#/$defs/ErrorResponse"
+    }
+  },
+  "required": [
+    "ingest_request",
+    "ingest_response",
+    "event",
+    "list_response",
+    "ws_alert"
+  ],
+  "x-endpoints": {
+    "ingest": {
+      "method": "POST",
+      "path": "/api/v1/fights/ingest",
+      "auth": "X-API-Key when INGEST_API_KEY is configured",
+      "request": "#/$defs/FightEvent",
+      "response_201": "#/$defs/FightIngestResponse",
+      "response_200": "#/$defs/FightIngestResponse",
+      "errors": {
+        "401": "invalid_api_key",
+        "404": "unknown_camera",
+        "422": "validation_error"
+      }
+    },
+    "list": {
+      "method": "GET",
+      "path": "/api/v1/fights",
+      "response_200": "#/$defs/FightListResponse",
+      "filters": [
+        "camera_id",
+        "status",
+        "severity",
+        "min_confidence",
+        "from",
+        "to",
+        "limit",
+        "offset"
+      ]
+    },
+    "get": {
+      "method": "GET",
+      "path": "/api/v1/fights/{event_id}",
+      "response_200": "#/$defs/FightEventOut",
+      "errors": {
+        "404": "fight_not_found"
+      }
+    },
+    "update": {
+      "method": "PATCH",
+      "path": "/api/v1/fights/{event_id}",
+      "request": "#/$defs/FightReviewUpdate",
+      "response_200": "#/$defs/FightEventOut",
+      "errors": {
+        "404": "fight_not_found",
+        "409": "invalid_status_transition",
+        "422": "validation_error"
+      }
+    },
+    "websocket": {
+      "protocol": "WebSocket",
+      "paths": [
+        "/api/v1/ws/fights",
+        "/api/v1/ws/fights/{camera_id}"
+      ],
+      "message": "#/$defs/FightAlertEnvelope",
+      "client_messages": {
+        "ping": {
+          "case_insensitive": true,
+          "trimmed": true,
+          "reply": {
+            "type": "pong"
+          }
+        },
+        "unsupported": {
+          "reply": {
+            "error": {
+              "code": "unsupported_message",
+              "message": "Send 'ping' for heartbeat; fight alerts are server-pushed."
+            }
+          }
+        }
+      },
+      "close_codes": {
+        "1000": "normal closure",
+        "4404": "unknown_camera"
+      }
+    }
+  },
+  "$defs": {
+    "DateTime": {
+      "description": "ISO-8601 date-time with an explicit UTC designator or offset.",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$",
+      "title": "DateTime",
+      "type": "string"
+    },
+    "TrackId": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        }
+      ],
+      "title": "TrackId"
+    },
+    "BoundingBox": {
+      "additionalProperties": false,
+      "description": "One bounding box [x1, y1, x2, y2] in pixels. Requires x1, y1 >= 0 and x2 > x1, y2 > y1.",
+      "properties": {
+        "x1": {
+          "minimum": 0,
+          "title": "X1",
+          "type": "number"
+        },
+        "y1": {
+          "minimum": 0,
+          "title": "Y1",
+          "type": "number"
+        },
+        "x2": {
+          "minimum": 0,
+          "title": "X2",
+          "type": "number"
+        },
+        "y2": {
+          "minimum": 0,
+          "title": "Y2",
+          "type": "number"
+        },
+        "track_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TrackId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Track Id"
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confidence"
+        }
+      },
+      "required": [
+        "x1",
+        "y1",
+        "x2",
+        "y2"
+      ],
+      "title": "BoundingBox",
+      "type": "object"
+    },
+    "FightMetadata": {
+      "additionalProperties": true,
+      "description": "Optional model diagnostics. Unknown keys are allowed for forward compatibility.",
+      "properties": {
+        "model_name": {
+          "maxLength": 120,
+          "title": "Model Name",
+          "type": "string"
+        },
+        "fps": {
+          "exclusiveMinimum": 0,
+          "title": "Fps",
+          "type": "number"
+        },
+        "duration_sec": {
+          "minimum": 0,
+          "title": "Duration Sec",
+          "type": "number"
+        },
+        "threshold": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Threshold",
+          "type": "number"
+        }
+      },
+      "title": "FightMetadata",
+      "type": "object"
+    },
+    "FightEvent": {
+      "additionalProperties": false,
+      "description": "One fight detection event posted by the AI pipeline.",
+      "properties": {
+        "schema_version": {
+          "default": "1.0",
+          "pattern": "^\\d+\\.\\d+$",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Event Id",
+          "type": "string"
+        },
+        "camera_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^CAM-[A-Za-z0-9_-]+$",
+          "title": "Camera Id",
+          "type": "string"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/DateTime"
+        },
+        "start_time": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DateTime"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start Time"
+        },
+        "end_time": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DateTime"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End Time"
+        },
+        "frame_id": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame Id"
+        },
+        "confidence": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "severity": {
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "status": {
+          "default": "active",
+          "enum": [
+            "active",
+            "confirmed",
+            "dismissed",
+            "resolved"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "involved_track_ids": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/TrackId"
+          },
+          "minItems": 0,
+          "title": "Involved Track Ids",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "bounding_boxes": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/BoundingBox"
+          },
+          "minItems": 0,
+          "title": "Bounding Boxes",
+          "type": "array"
+        },
+        "clip_url": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Clip Url"
+        },
+        "snapshot_url": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Snapshot Url"
+        },
+        "metadata": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FightMetadata"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Metadata"
+        }
+      },
+      "required": [
+        "schema_version",
+        "event_id",
+        "camera_id",
+        "timestamp",
+        "confidence",
+        "severity"
+      ],
+      "title": "FightEvent",
+      "type": "object"
+    },
+    "FightEventOut": {
+      "additionalProperties": false,
+      "description": "Stored fight event returned by the REST API and pushed over WebSocket.",
+      "properties": {
+        "schema_version": {
+          "pattern": "^\\d+\\.\\d+$",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Event Id",
+          "type": "string"
+        },
+        "camera_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^CAM-[A-Za-z0-9_-]+$",
+          "title": "Camera Id",
+          "type": "string"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/DateTime"
+        },
+        "start_time": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DateTime"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start Time"
+        },
+        "end_time": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DateTime"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End Time"
+        },
+        "frame_id": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Frame Id"
+        },
+        "confidence": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "severity": {
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "confirmed",
+            "dismissed",
+            "resolved"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "involved_track_ids": {
+          "items": {
+            "$ref": "#/$defs/TrackId"
+          },
+          "minItems": 0,
+          "title": "Involved Track Ids",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "bounding_boxes": {
+          "items": {
+            "$ref": "#/$defs/BoundingBox"
+          },
+          "minItems": 0,
+          "title": "Bounding Boxes",
+          "type": "array"
+        },
+        "clip_url": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Clip Url"
+        },
+        "snapshot_url": {
+          "anyOf": [
+            {
+              "maxLength": 1024,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Snapshot Url"
+        },
+        "metadata": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FightMetadata"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Metadata"
+        },
+        "received_at": {
+          "$ref": "#/$defs/DateTime"
+        },
+        "reviewed_by": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reviewed By"
+        },
+        "reviewed_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DateTime"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reviewed At"
+        }
+      },
+      "required": [
+        "schema_version",
+        "event_id",
+        "camera_id",
+        "timestamp",
+        "confidence",
+        "severity",
+        "status",
+        "received_at"
+      ],
+      "title": "FightEventOut",
+      "type": "object"
+    },
+    "FightIngestResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "default": "accepted",
+          "title": "Status",
+          "type": "string"
+        },
+        "event_id": {
+          "title": "Event Id",
+          "type": "string"
+        },
+        "camera_id": {
+          "title": "Camera Id",
+          "type": "string"
+        },
+        "duplicate": {
+          "default": false,
+          "title": "Duplicate",
+          "type": "boolean"
+        },
+        "received_at": {
+          "$ref": "#/$defs/DateTime"
+        }
+      },
+      "required": [
+        "status",
+        "event_id",
+        "camera_id",
+        "duplicate",
+        "received_at"
+      ],
+      "title": "FightIngestResponse",
+      "type": "object"
+    },
+    "FightListResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/FightEventOut"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "total": {
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        },
+        "limit": {
+          "maximum": 200,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "offset": {
+          "minimum": 0,
+          "title": "Offset",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "limit",
+        "offset"
+      ],
+      "title": "FightListResponse",
+      "type": "object"
+    },
+    "FightReviewUpdate": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "confirmed",
+            "dismissed",
+            "resolved"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "FightReviewUpdate",
+      "type": "object"
+    },
+    "FightAlertEnvelope": {
+      "additionalProperties": false,
+      "description": "WebSocket message pushed when a fight event is created or updated.",
+      "properties": {
+        "type": {
+          "enum": [
+            "fight_alert",
+            "fight_update"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "event": {
+          "$ref": "#/$defs/FightEventOut"
+        },
+        "timestamp": {
+          "$ref": "#/$defs/DateTime"
+        }
+      },
+      "required": [
+        "type",
+        "event",
+        "timestamp"
+      ],
+      "title": "FightAlertEnvelope",
+      "type": "object"
+    },
+    "ErrorResponse": {
+      "title": "ErrorResponse",
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "details": {}
+          },
+          "required": [
+            "code",
+            "message"
+          ]
+        }
+      },
+      "required": [
+        "error"
+      ]
+    }
+  }
+}

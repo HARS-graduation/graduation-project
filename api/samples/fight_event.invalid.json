@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0",
+  "event_id": "fight-cam-001-20261212T001500Z",
+  "camera_id": "camera-001",
+  "timestamp": "2026-12-12T00:15:00Z",
+  "confidence": 1.4,
+  "severity": "extreme",
+  "status": "active",
+  "involved_track_ids": [
+    7,
+    12
+  ],
+  "bounding_boxes": [
+    {
+      "x1": 412.5,
+      "y1": 188.0,
+      "x2": 530.0,
+      "y2": 702.0,
+      "track_id": 7,
+      "confidence": 0.93
+    }
+  ],
+  "metadata": {
+    "model_name": "fight-lstm-v2",
+    "fps": 25,
+    "duration_sec": 16
+  }
+}

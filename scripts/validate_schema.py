@@ -14,6 +14,7 @@ reviewer can run by hand with psql.
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 import tempfile
@@ -22,12 +23,15 @@ from pathlib import Path
 
 import pgserver
 import psycopg2
+from jsonschema import Draft202012Validator, ValidationError
 from psycopg2 import errors
 
 ROOT = Path(__file__).resolve().parent.parent
 CORE = ROOT / "db" / "schema.postgres.sql"
 PHASE2 = ROOT / "db" / "schema.phase2.postgres.sql"
 SEED = ROOT / "db" / "seed.sql"
+FIGHT_SCHEMA = ROOT / "api" / "fight.schema.json"
+FIGHT_SAMPLES = ROOT / "api" / "samples"
 
 OPERATOR_ID = "b7c1f0a2-3d4e-4f56-8a90-1b2c3d4e5f60"
 SEED_EVENT_ID = "8f14e45f-ceea-4a67-9d2b-1b7c1e2f3a41"
@@ -68,6 +72,12 @@ def expect_error(cur, sql: str, params=None) -> None:
     raise AssertionError(f"expected an error from: {sql[:90]}")
 
 
+def sub_validator(schema: dict, definition: str) -> Draft202012Validator:
+    return Draft202012Validator(
+        {"$ref": f"#/$defs/{definition}", "$defs": schema["$defs"]}
+    )
+
+
 def main() -> int:
     pgdata = Path(tempfile.mkdtemp(prefix="pgcheck-")) / "data"
     server = pgserver.get_server(str(pgdata), cleanup_mode="delete")
@@ -82,7 +92,6 @@ def main() -> int:
     print("Applying phase-2 schema...")
     cur.execute(without_postgis(PHASE2.read_text(encoding="utf-8")))
 
-    # ---------------------------------------------------------------- tables
     cur.execute(
         """SELECT table_name FROM information_schema.tables
             WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"""
@@ -101,12 +110,10 @@ def main() -> int:
     assert phase2_tables <= tables, phase2_tables - tables
     ok(f"5 phase-2 tables created ({len(phase2_tables)})")
 
-    # ------------------------------------------------------------ camera graph
     cur.execute("SELECT count(*) FROM camera_edges")
     assert cur.fetchone()[0] == 6
     ok("camera_edges exposes 3 links in both directions (6 rows)")
 
-    # --------------------------------------------------------------- alerts
     cur.execute(
         """SELECT count(*) FROM alert_feed
             WHERE event_id = %s AND camera_name = 'Main Corridor'""",
@@ -115,7 +122,6 @@ def main() -> int:
     assert cur.fetchone()[0] == 1
     ok("alert_feed joins the camera name and zone")
 
-    # idempotency: the same event_id cannot be stored twice
     expect_error(
         cur,
         """INSERT INTO alerts (event_id, event_type, camera_id, occurred_at, confidence)
@@ -124,7 +130,6 @@ def main() -> int:
     )
     ok("a duplicate event_id is rejected by the primary key")
 
-    # confidence outside [0,1]
     expect_error(
         cur,
         """INSERT INTO alerts (event_id, event_type, camera_id, occurred_at, confidence)
@@ -133,7 +138,6 @@ def main() -> int:
     )
     ok("confidence outside [0,1] is rejected")
 
-    # a decided alert without an actor is impossible
     expect_error(
         cur,
         """INSERT INTO alerts
@@ -143,7 +147,6 @@ def main() -> int:
     )
     ok("a decided alert without status_by/status_at is rejected")
 
-    # a 2-hour clock skew is rejected
     expect_error(
         cur,
         """INSERT INTO alerts (event_id, event_type, camera_id, occurred_at, confidence)
@@ -152,7 +155,6 @@ def main() -> int:
     )
     ok("an event timestamp far in the future is rejected")
 
-    # ----------------------------------------------------- decision function
     cur.execute(
         "SELECT status, status_by, status_at FROM decide_alert(%s, 'confirmed', %s, %s)",
         (SEED_EVENT_ID, OPERATOR_ID, "checked the clip"),
@@ -186,7 +188,6 @@ def main() -> int:
     )
     ok("a decision without an actor is rejected")
 
-    # --------------------------------------------------- camera health write path
     cur.execute("SELECT status FROM set_camera_status('CAM-001', 'offline', 'no frames for 12s')")
     assert cur.fetchone()[0] == "offline"
     cur.execute(
@@ -211,7 +212,6 @@ def main() -> int:
     expect_error(cur, "SELECT set_camera_status('CAM-999', 'offline')")
     ok("set_camera_status() rejects an unknown camera")
 
-    # ------------------------------------------------------- phase-2 integrity
     cur.execute(
         """INSERT INTO tracked_persons (global_id, first_seen_at, last_seen_at,
                                         first_camera_id, last_camera_id)
@@ -248,7 +248,6 @@ def main() -> int:
     assert cur.fetchone()[0] > before
     ok("site_settings updated_at is maintained by trigger")
 
-    # ------------------------------------------------------------- indexes
     cur.execute("SELECT indexname FROM pg_indexes WHERE schemaname = 'public'")
     indexes = {row[0] for row in cur.fetchall()}
     for name in (
@@ -261,6 +260,54 @@ def main() -> int:
     ):
         assert name in indexes, name
     ok("all dashboard indexes exist")
+
+    print("Validating fight contract...")
+    fight_schema = json.loads(FIGHT_SCHEMA.read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(fight_schema)
+
+    event_validator = sub_validator(fight_schema, "FightEvent")
+    sample_event = json.loads(
+        (FIGHT_SAMPLES / "fight_event.sample.json").read_text(encoding="utf-8")
+    )
+    event_validator.validate(sample_event)
+
+    for line in (FIGHT_SAMPLES / "fight_events.sample.jsonl").read_text(
+        encoding="utf-8"
+    ).splitlines():
+        if line.strip():
+            event_validator.validate(json.loads(line))
+    ok("fight event samples match api/fight.schema.json")
+
+    ws_validator = sub_validator(fight_schema, "FightAlertEnvelope")
+    ws_validator.validate(
+        json.loads(
+            (FIGHT_SAMPLES / "fight_ws_alert.sample.json").read_text(encoding="utf-8")
+        )
+    )
+    ok("fight WebSocket alert sample matches api/fight.schema.json")
+
+    invalid_event = json.loads(
+        (FIGHT_SAMPLES / "fight_event.invalid.json").read_text(encoding="utf-8")
+    )
+    try:
+        event_validator.validate(invalid_event)
+    except ValidationError:
+        ok("an invalid fight sample is rejected")
+    else:
+        raise AssertionError("invalid fight sample was accepted")
+
+    stored_event = dict(sample_event)
+    stored_event["status"] = "active"
+    stored_event["received_at"] = "2026-12-12T00:15:01Z"
+    sub_validator(fight_schema, "FightListResponse").validate(
+        {
+            "items": [stored_event],
+            "total": 1,
+            "limit": 50,
+            "offset": 0,
+        }
+    )
+    ok("fight list response shape validates")
 
     conn.close()
     server.cleanup()

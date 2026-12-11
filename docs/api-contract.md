@@ -1,4 +1,4 @@
-# API contract - Sprint 1 (alerts, cameras & tracking)
+# API contract - Sprint 1 (alerts, cameras, tracking & fights)
 
 **Base URL (local):** `http://127.0.0.1:8000`
 **Version:** `0.1.0-sprint1` | **Prefix:** `/api/v1`
@@ -505,7 +505,228 @@ is accepted with `201`, that the WebSocket receives the same frames in order, an
 that `GET /api/v1/tracking/CAM-001/latest` returns the final frame with its track
 IDs and bounding boxes unchanged.
 
-## 10. Meta
+## 10. Fight events (F3.1 contract)
+
+Fight events are first-class detection events with their own lifecycle, review
+state and live alert stream. This section defines the contract. The FastAPI
+routes and database tables are intentionally not implemented in F3.1; they belong
+to the follow-up implementation tasks.
+
+The standalone schema is [`api/fight.schema.json`](../api/fight.schema.json). It
+is Draft 2020-12 and uses the same error envelope and authentication rules as the
+alerts and tracking contracts. Valid samples live in
+[`api/samples/fight_event.sample.json`](../api/samples/fight_event.sample.json),
+[`api/samples/fight_events.sample.jsonl`](../api/samples/fight_events.sample.jsonl)
+and [`api/samples/fight_ws_alert.sample.json`](../api/samples/fight_ws_alert.sample.json).
+`api/samples/fight_event.invalid.json` is the negative fixture used by the
+validator and the contract tests.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/api/v1/fights/ingest` | The AI pipeline posts one fight event |
+| `GET` | `/api/v1/fights` | List and filter fight events, newest first |
+| `GET` | `/api/v1/fights/{event_id}` | Read one fight event |
+| `PATCH` | `/api/v1/fights/{event_id}` | Confirm, dismiss or resolve a fight event |
+| `WS` | `/api/v1/ws/fights` | Live fight alerts for every camera |
+| `WS` | `/api/v1/ws/fights/{camera_id}` | Live fight alerts for one camera |
+
+### Request body
+
+| Field | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `schema_version` | string matching `^\d+\.\d+$` | yes | Contract version; current value `"1.0"` |
+| `event_id` | string <= 128 | yes | Producer-generated unique identifier; the idempotency key |
+| `camera_id` | string matching `^CAM-[A-Za-z0-9_-]+$` | yes | Must exist in `cameras`; otherwise `404 unknown_camera` |
+| `timestamp` | ISO-8601 with offset | yes | Detection time, normalised to UTC; naive values -> `422` |
+| `start_time` | ISO-8601 with offset or `null` | no | Start of the fight window |
+| `end_time` | ISO-8601 with offset or `null` | no | End of the fight window |
+| `frame_id` | int >= 0 or `null` | no | Triggering or peak frame index |
+| `confidence` | float in `[0.0, 1.0]` | yes | Model fight probability; not a percentage |
+| `severity` | enum | yes | `low`, `medium`, `high`, `critical` |
+| `status` | enum | no | `active` (default), `confirmed`, `dismissed`, `resolved` |
+| `involved_track_ids` | array of int or string | no | Track IDs of the people involved; default `[]` |
+| `bounding_boxes` | array of objects | no | Evidence boxes; default `[]` |
+| `clip_url` | string <= 1024 or `null` | no | Evidence video clip path or URI |
+| `snapshot_url` | string <= 1024 or `null` | no | Evidence snapshot path or URI |
+| `metadata` | object or `null` | no | Extra model diagnostics such as `model_name`, `fps`, `duration_sec` |
+
+Each object in `bounding_boxes`:
+
+| Field | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `x1`, `y1`, `x2`, `y2` | number >= 0 | yes | Pixel coordinates; `x2 > x1` and `y2 > y1` |
+| `track_id` | int or string or `null` | no | Track ID associated with this box |
+| `confidence` | float in `[0.0, 1.0]` or `null` | no | Per-box detection confidence |
+
+Unknown top-level fields are rejected (`additionalProperties: false`). Unknown
+keys inside `metadata` are allowed for forward compatibility.
+
+### Example request
+
+```json
+POST /api/v1/fights/ingest
+X-API-Key: local-dev-key
+{
+  "schema_version": "1.0",
+  "event_id": "fight-cam-001-20261212T001500Z",
+  "camera_id": "CAM-001",
+  "timestamp": "2026-12-12T00:15:00Z",
+  "start_time": "2026-12-12T00:14:52Z",
+  "end_time": "2026-12-12T00:15:08Z",
+  "frame_id": 18432,
+  "confidence": 0.94,
+  "severity": "high",
+  "status": "active",
+  "involved_track_ids": [7, 12],
+  "bounding_boxes": [
+    {
+      "x1": 412.5,
+      "y1": 188.0,
+      "x2": 530.0,
+      "y2": 702.0,
+      "track_id": 7,
+      "confidence": 0.93
+    }
+  ],
+  "clip_url": "s3://surveillance-alerts/2026/12/12/CAM-001/fight-cam-001-20261212T001500Z.mp4",
+  "snapshot_url": "/evidence/2026/12/12/CAM-001/fight-cam-001-20261212T001500Z.jpg",
+  "metadata": {
+    "model_name": "fight-lstm-v2",
+    "fps": 25,
+    "duration_sec": 16,
+    "threshold": 0.8
+  }
+}
+```
+
+### `201 Created`
+
+```json
+{
+  "status": "accepted",
+  "event_id": "fight-cam-001-20261212T001500Z",
+  "camera_id": "CAM-001",
+  "duplicate": false,
+  "received_at": "2026-12-12T00:15:01Z"
+}
+```
+
+Re-posting the same `event_id` is idempotent: the server returns `200` with
+`"duplicate": true`, keeps the original record and does not emit a second live
+alert.
+
+| Status | Code | When |
+| --- | --- | --- |
+| `401` | `invalid_api_key` | `X-API-Key` missing or wrong while `INGEST_API_KEY` is set |
+| `404` | `unknown_camera` | `camera_id` is not registered or is disabled |
+| `422` | `validation_error` | Missing field, bad enum, confidence outside `[0,1]`, naive timestamp, invalid bbox or unknown field |
+
+Every error uses the envelope from section 3. The validation error `details` list
+identifies the offending field.
+
+### `GET /api/v1/fights`
+
+Returns a page of fight events, newest first:
+
+```json
+{
+  "items": [],
+  "total": 0,
+  "limit": 50,
+  "offset": 0
+}
+```
+
+| Query filter | Type | Notes |
+| --- | --- | --- |
+| `camera_id` | string | Exact camera match |
+| `status` | enum | `active`, `confirmed`, `dismissed` or `resolved` |
+| `severity` | enum | `low`, `medium`, `high` or `critical` |
+| `min_confidence` | float in `[0.0, 1.0]` | Only events at or above this confidence |
+| `from` | ISO-8601 with offset | Lower bound on `timestamp`, inclusive |
+| `to` | ISO-8601 with offset | Upper bound on `timestamp`, inclusive |
+| `limit` | int 1-200 | Page size, default `50` |
+| `offset` | int >= 0 | Page offset, default `0` |
+
+Each item has the `FightEventOut` shape: the ingestion fields plus `received_at`
+and the optional review fields `reviewed_by` and `reviewed_at`.
+
+### `GET /api/v1/fights/{event_id}`
+
+Returns one `FightEventOut`. A missing event returns `404 fight_not_found`.
+
+### `PATCH /api/v1/fights/{event_id}`
+
+Updates the review state. The operator identity is taken from the optional
+`X-User-Id` header, matching the alert decision endpoint.
+
+```json
+{
+  "status": "confirmed",
+  "note": "operator reviewed the clip"
+}
+```
+
+| Field | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `status` | enum | yes | `confirmed`, `dismissed` or `resolved` |
+| `note` | string <= 500 or `null` | no | Review note stored with the decision |
+
+The response is the updated `FightEventOut`; the server sets `reviewed_by` and
+`reviewed_at`. A review update also pushes a `fight_update` WebSocket envelope.
+
+| Status | Code | When |
+| --- | --- | --- |
+| `404` | `fight_not_found` | `event_id` does not exist |
+| `409` | `invalid_status_transition` | The event is already in that final state |
+| `422` | `validation_error` | Unknown status, body field or note that is too long |
+
+### `WS /api/v1/ws/fights` and `WS /api/v1/ws/fights/{camera_id}`
+
+Both endpoints push the same envelope. The global endpoint receives every fight
+alert; the camera endpoint receives only alerts for that `camera_id`.
+
+```json
+{
+  "type": "fight_alert",
+  "event": {
+    "schema_version": "1.0",
+    "event_id": "fight-cam-001-20261212T001500Z",
+    "camera_id": "CAM-001",
+    "timestamp": "2026-12-12T00:15:00Z",
+    "confidence": 0.94,
+    "severity": "high",
+    "status": "active",
+    "received_at": "2026-12-12T00:15:01Z"
+  },
+  "timestamp": "2026-12-12T00:15:01Z"
+}
+```
+
+| Topic | Rule |
+| --- | --- |
+| Message type | `fight_alert` for a new event, `fight_update` after a review change |
+| Payload | Always one complete `FightEventOut` inside `event` |
+| Heartbeat | Client sends `ping` (trimmed, case-insensitive); server replies `{"type": "pong"}` |
+| Unsupported message | Any other text or binary payload gets `{"error":{"code":"unsupported_message",...}}`; the socket stays open |
+| Camera isolation | `/ws/fights/{camera_id}` only receives envelopes whose `event.camera_id` matches |
+| Unknown camera | The camera endpoint accepts then closes with `4404` / `unknown_camera` |
+| Normal close | `1000` |
+
+```javascript
+const ws = new WebSocket("ws://127.0.0.1:8000/api/v1/ws/fights/CAM-001");
+ws.onopen = () => ws.send("ping");
+ws.onmessage = (event) => {
+  const message = JSON.parse(event.data);
+  if (message.type === "pong") {
+    console.log("heartbeat");
+    return;
+  }
+  console.log(message.type, message.event.event_id, message.event.severity);
+};
+```
+
+## 11. Meta
 
 | Method | Path | Returns |
 | --- | --- | --- |
@@ -513,7 +734,7 @@ IDs and bounding boxes unchanged.
 | `GET` | `/` | Service banner + endpoint list |
 | `GET` | `/docs` | Swagger UI (interactive) |
 
-## 11. curl examples
+## 12. curl examples
 
 ```bash
 # 1. Post an alert
@@ -545,7 +766,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/tracking/ingest \
 curl http://127.0.0.1:8000/api/v1/tracking/CAM-001/latest
 ```
 
-## 12. Deliberately out of scope for Sprint 1
+## 13. Deliberately out of scope for Sprint 1
 
 | Not included | Planned |
 | --- | --- |

@@ -1,0 +1,40 @@
+{
+  "type": "fight_alert",
+  "event": {
+    "schema_version": "1.0",
+    "event_id": "fight-cam-001-20261212T001500Z",
+    "camera_id": "CAM-001",
+    "timestamp": "2026-12-12T00:15:00Z",
+    "start_time": "2026-12-12T00:14:52Z",
+    "end_time": "2026-12-12T00:15:08Z",
+    "frame_id": 18432,
+    "confidence": 0.94,
+    "severity": "high",
+    "status": "active",
+    "involved_track_ids": [
+      7,
+      12
+    ],
+    "bounding_boxes": [
+      {
+        "x1": 412.5,
+        "y1": 188.0,
+        "x2": 530.0,
+        "y2": 702.0,
+        "track_id": 7,
+        "confidence": 0.93
+      }
+    ],
+    "clip_url": "s3://surveillance-alerts/2026/12/12/CAM-001/fight-cam-001-20261212T001500Z.mp4",
+    "snapshot_url": "/evidence/2026/12/12/CAM-001/fight-cam-001-20261212T001500Z.jpg",
+    "metadata": {
+      "model_name": "fight-lstm-v2",
+      "fps": 25,
+      "duration_sec": 16
+    },
+    "received_at": "2026-12-12T00:15:01Z",
+    "reviewed_by": null,
+    "reviewed_at": null
+  },
+  "timestamp": "2026-12-12T00:15:01Z"
+}

@@ -2,3 +2,4 @@
 # Not needed to run the API.
 pgserver>=0.1.4
 psycopg2-binary>=2.9
+jsonschema>=4.20
