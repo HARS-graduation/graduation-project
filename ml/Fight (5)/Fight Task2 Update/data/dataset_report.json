@@ -1,0 +1,43 @@
+{
+  "videos": 1976,
+  "unreadable": 0,
+  "unreadable_files": [],
+  "by_dataset_label": [
+    {
+      "source_dataset": "rwf2000",
+      "label": "fight",
+      "n": 976
+    },
+    {
+      "source_dataset": "rwf2000",
+      "label": "non_fight",
+      "n": 1000
+    }
+  ],
+  "duration_s": {
+    "count": 1976.0,
+    "mean": 5.0,
+    "std": 0.0,
+    "min": 5.0,
+    "25%": 5.0,
+    "50%": 5.0,
+    "75%": 5.0,
+    "max": 5.0
+  },
+  "fps_values": {
+    "30.0": 1976
+  },
+  "top_resolutions": {
+    "320x240": 700,
+    "1280x720": 624,
+    "640x360": 169,
+    "480x360": 89,
+    "1920x1080": 24,
+    "398x224": 22,
+    "352x288": 16,
+    "406x720": 14
+  },
+  "short_clips_lt_2s": 0,
+  "low_res_height_lt_240": 37,
+  "dark_share_brightness_lt_60": 0.05
+}
