@@ -1,0 +1,227 @@
+# F2 — Fight Detection Model (F2.1 – F2.4)
+
+**Owner:** Rahaf | **Depends on:** F1.1, F1.3 (Ahmed), F1.4, F1.5 (Mahmoud) | **Feeds:** F3.2, F3.4 (Rana), F1.6 (Mahmoud), F6.2
+
+| Task | Status |
+|---|---|
+| F2.1 Fight Model Setup | Waiting for F1.5 (approach not chosen yet) |
+| **F2.2 Video Clip Input & Frame / Pose Preparation** | **Done (code + 57 tests): full-frame input and person-centred ROI input. Real-data run: notebook ready (`Run_F2_2_Colab.ipynb`), results to be added** |
+| F2.3 Fight Classifier & Fight Score Output | To do (needs F2.1) |
+| F2.4 Training / Fine-tuning & Threshold Selection | To do (needs F2.3) |
+
+> The dependency table lists F2.2 as depending on "F2.1, 2.2" (itself). The real dependency is F2.1 for the final preset only; everything else in F2.2 does not depend on the model and was done first.
+
+---
+
+## F2.2 — Video Clip Input & Frame / Pose Preparation
+
+### 1. Summary of decisions
+
+| Decision | Value | Why (details below) |
+|---|---|---|
+| Resolution policy | **every frame → short side 240 px first**, then model size | Removes the resolution shortcut found by Ahmed (val: fight median 720 px, non-fight 240 px) |
+| Training augmentation | quality degradation p = 0.5 (random down-up scale to 112–240 px + JPEG q 35–90), random crop, horizontal flip p = 0.5 | Makes sharpness/compression useless as a cue; same random choice for every frame of a clip |
+| Temporal sampling | `uniform`: 16 frames over the whole 5 s clip (train: random frame per segment, eval: middle) | F1.1 defines the score per 5 s window, so the whole window is covered |
+| | `stride`: for X3D-type models (consecutive frames every *k*) | Matches how those models were pretrained; chosen with the preset |
+| Spatial | resize short side → crop square (`crop_size`) | No letterbox padding: pad bars would expose the aspect ratio (another shortcut) |
+| Evaluation crops | 1 (centre) by default, **3 (start/centre/end) available** | 16:9 centre crop drops about half of the width (224 of 455 px); a fight at the edge can be cut out |
+| Model-specific values | presets: `x3d_s`, `x3d_m`, `r2plus1d_18`, `videomae_base`, `default` | F1.5 picks the model; F2.1 only selects the preset, no code change |
+| Clip cache | each clip decoded **once**, stored at 240 p as H.264 (CRF 18) | Loading a 720p clip: 2.6 s → 0.14 s (18×); same codec for every clip (no codec shortcut) |
+| Labels | `fight` = 1, `non_fight` = 0, `uncertain` dropped | F1.1 section 2 |
+| Paths | `clip_path` prefix replaced (`/content/RWF-2000` → anywhere) | Ahmed's CSV stores Colab paths |
+| **Person-centred ROI (option for F1.5)** | crop around **people who stay close** (from the team's tracking output), cut from the **full-resolution** frame, then 240 px | High, wide college cameras: a 110 px person becomes ~24 px in a full-frame input, **~119 px** in the ROI input (section 3b) |
+| ROI fallback (no close pair) | training: crop around everybody (`people`); live: **skip** the window | Whole frame for no-group clips would make "zoomed = fight" a new shortcut; live, no close pair = no fight possible = no GPU spent |
+| Pose (only if F1.5 picks it) | YOLO-pose, `[T, M, 17, 3]` normalized (x, y, conf) + mask, slots follow track ids | Coordinates in 0..1 do not depend on resolution; slots go to the largest people in the clip |
+
+### 2. Pipeline
+
+```text
+clips_rwf_split.csv (F1.3)
+   │  load_clips(): drop uncertain, label 0/1, rebase paths
+   ▼
+decode_clip()           RGB, every frame resized to short side 240 while decoding
+   │                    (or the 240p cache built once by scripts/build_cache.py)
+   ▼
+sample_indices()        uniform 16 over 5 s  |  stride k (X3D)
+   ▼
+spatial_pipeline()      train: degrade (p) → resize short side → random crop → flip (p)
+   │                    eval:  resize short side → centre crop (or 3 crops)
+   ▼
+normalize()             float32, (x/255 − mean) / std, layout CTHW or TCHW
+   ▼
+FightClipDataset[i] → {"video": [3, 16, 224, 224], "label": 0/1, "clip_id", "index"}
+```
+
+For long videos and live cameras (F3.4), `iter_windows(path, 240, window_s=5, stride_s=1)` gives the 5 s windows every 1 s defined in F1.1, then `ClipLoader.frames_to_input(window.frames, train=False)` gives the same input as in training.
+
+### 3. The resolution shortcut and how F2.2 removes it
+
+Ahmed found (F1.2 §5.1, F1.3) that in RWF-2000 fight clips are mostly 720p and non-fight clips mostly 240p. A network can learn "high-quality video = fight" and still score well on RWF-2000 val, then fail on real cameras.
+
+Two steps:
+1. **Same resolution for everything.** Every frame goes through the same 240 p bottleneck before anything else, so after F2.2 all clips have identical sizes. 240 is the lowest common resolution of the large groups (320×240 is the most common size, 700 clips); going higher would only upscale the low-resolution clips.
+2. **Same quality range for everything.** A 720p clip shrunk to 240 p is still sharper than a native 240 p clip. The random degradation during training gives both classes the full range of sharpness and JPEG quality, so sharpness stops predicting the label.
+
+**Check:** `scripts/check_shortcut.py` measures, for each quality feature, how well it alone predicts the label (ROC-AUC; 0.5 = no information), at the source, at the model input in evaluation, and at the model input in training.
+
+Result on a **synthetic** dataset that copies the bias (24 "fight" clips at 1280×720, 24 "non-fight" at 320×240, same kind of scene), using Ahmed's exact CSV format:
+
+| feature | source AUC | model_eval AUC | model_train AUC |
+|---|---|---|---|
+| height | **1.0** | 0.5 | 0.5 |
+| width | **1.0** | 0.5 | 0.5 |
+| sharpness | **0.095** (gap 0.41) | 0.602 | 0.523 |
+| brightness | 0.573 | 0.495 | 0.53 |
+| contrast | 0.573 | 0.708 | 0.70 |
+
+Resolution is fully removed and sharpness drops from a strong cue to near chance in training. With only 48 clips an AUC is uncertain by about ±0.15, so the contrast value is not meaningful here. **The real numbers come from notebook sections 5 and 7 (val, 200 clips per class) and must replace this table.**
+
+### 3b. Person-centred ROI input (fixes small people and frame edges)
+
+**Problem.** College cameras are high and wide. With the full-frame input, every 1080p frame is shrunk to 240 px: a person 110 px tall becomes ~24 px, too small to see a punch. The centre crop also drops about half of a 16:9 frame, so a fight at the edge can be cut out.
+
+**Solution (`fight_model/roi.py`).** The detection + tracking pipeline already finds every person (Task 2 / 3, `tracking.jsonl`). For each 5 s window:
+1. two people are *close* when their box centres are at most one body height apart (`near_factor = 1.0`);
+2. a pair counts if it is close in at least 10 % of the window's frames (min 3), so people walking past each other are ignored;
+3. close pairs are joined into groups (A close to B, B close to C → one group);
+4. the ROI is the box around the group **in the frames where they are close** (where a fight would happen), +25 % margin, made square inside the frame;
+5. the ROI is cut from the **original full-resolution** frame and only then resized to the 240 px quality side, so the resolution shortcut stays closed.
+
+Each group keeps its `track_ids`: these are the people the alert is about (F3.1 `involved_track_ids`, F3.3).
+
+**Result on a synthetic 1080p "college camera" scene** (two 110 px people meet and stay together, a third stands far away): one group, ids (1, 2), the lonely person and the walking path are left out, and the person is **24 px** tall in the full-frame input vs **119 px** in the ROI input (5×).
+
+**A new shortcut to watch.** In RWF-2000 almost every fight clip will have a close pair, many non-fight clips will not. If no-group clips used the whole frame, "zoomed-in crop" would mean fight. So training clips without a group are cut around **everybody detected** (`--roi-fallback people`), and `cache_report.json` lists the ROI mode per label (`mode_by_label`). `check_shortcut.py` adds `roi_area_fraction` (share of the frame inside the crop) to the AUC table; it must stay near 0.5.
+
+**Live cameras (F3.4).** `iter_windows(..., keep_full=True)` keeps full-resolution frames as JPEG (~30–60 MB per 5 s 1080p window instead of ~900 MB raw); `window_inputs(window, tracks, fps, loader, fallback="skip")` returns one input per group. A window where nobody is close returns nothing, so the fight model runs only when it could matter. This also answers part of the compute question (R-07): on a quiet campus most windows are skipped.
+
+**For F1.5.** Both inputs are ready; compare them with the same model:
+
+```bash
+python scripts/build_cache.py --csv clips_rwf_split.csv --out-dir cache_full                       # full frame
+python scripts/track_clips.py --csv clips_rwf_split.csv --tracks-dir tracks                        # GPU, once
+python scripts/build_cache.py --csv clips_rwf_split.csv --out-dir cache_roi --tracks-dir tracks    # person ROI
+```
+
+RWF-2000 people are mostly large, so the ROI will gain little there; its value shows on the college cameras (far and edge variants of the campus test set, `F2_Campus_Data_Plan.md`).
+
+### 4. Clip cache
+
+`scripts/build_cache.py` decodes each clip once with the same code as training and writes it as a small H.264 file. It also writes `clips_cached.csv` (same rows and columns, `clip_path` pointing to the cached file, plus `orig_width`, `orig_height`, `orig_fps`, `orig_frames`) and `cache_report.json` (failures, time). It can be re-run: clips already cached are skipped.
+
+| Load one 5 s clip (CPU, 1 core) | original file | cached |
+|---|---|---|
+| 1920×1080 | 5.75 s | — |
+| 1280×720 | 2.59 s | **0.14 s** |
+| 320×240 | 0.28 s | ~0.14 s |
+
+(Synthetic MJPG files; real RWF-2000 files may decode faster, but the order of magnitude holds. Notebook section 8 measures the real loading time per epoch.)
+
+Note: training uses the cache (re-encoded with CRF 18), while inference (F3.4) reads the camera directly. CRF 18 is visually near-lossless and the JPEG augmentation covers stronger compression, so this difference is expected to be small. F6.2 should still compare scores on a few clips both ways.
+
+### 5. Interface for F2.3 / F2.4 / F3.4
+
+```python
+from fight_model import get_config, load_clips, FightClipDataset, ClipLoader, iter_windows
+
+cfg   = get_config("x3d_m")                       # preset chosen in F1.5 / F2.1
+train = load_clips("clips_cached.csv", ["train"])
+val   = load_clips("clips_cached.csv", ["val"])
+ds_tr = FightClipDataset(train, cfg, train=True, seed=0)     # call ds_tr.set_epoch(e) each epoch
+ds_va = FightClipDataset(val, cfg.with_overrides(eval_crops=3), train=False)
+# torch.utils.data.DataLoader(ds_tr, batch_size=8, shuffle=True, num_workers=2) works directly
+
+loader = ClipLoader(cfg)                                     # inference on a long video (F3.4)
+for w in iter_windows("camera.mp4", cfg.quality_short_side):  # 5 s windows, 1 s stride
+    x = loader.frames_to_input(w.frames, train=False)        # same input as training
+    # score = model(x) ; event row: w.start_s, w.end_s, score  -> F1.4 event mode / F3.2
+
+# person-ROI version (F3.4): one input per group of close people, nothing if nobody is close
+from fight_model.roi import load_tracking_jsonl, window_inputs
+tracks = load_tracking_jsonl("tracking.jsonl")              # Task 2 / 3 output for the same video
+for w in iter_windows("camera.mp4", cfg.quality_short_side, keep_full=True):
+    for group, x in window_inputs(w, tracks, fps=30, loader=loader, fallback="skip"):
+        ...  # score = model(x); involved_track_ids = group.track_ids
+```
+
+Shapes: one view → `[C, T, H, W]` (`TCHW` for VideoMAE); several views (eval with `eval_views > 1` or `eval_crops = 3`) → `[V, C, T, H, W]`. F2.3 averages the scores of the views. Predictions for F1.4 are written as `clip_id,score`.
+
+### 6. Presets
+
+| Preset | Frames | Sampling | Short side → crop | Mean / std | Layout |
+|---|---|---|---|---|---|
+| `default` | 16 | uniform | 256 → 224 | 0.45 / 0.225 | CTHW |
+| `x3d_s` | 13 | stride 6 | 182 → 160 | 0.45 / 0.225 | CTHW |
+| `x3d_m` | 16 | stride 5 | 256 → 224 | 0.45 / 0.225 | CTHW |
+| `r2plus1d_18` | 16 | uniform | 128 → 112 | Kinetics (torchvision) | CTHW |
+| `videomae_base` | 16 | uniform | 224 → 224 | ImageNet | TCHW |
+
+Values are the ones published with each pretrained model (PyTorchVideo, torchvision, HuggingFace). F2.1 confirms them against the exact weights used.
+
+### 7. Testing done
+
+`python -m pytest -q` → **57 passed** (synthetic videos generated by the tests).
+
+| Check | Result |
+|---|---|
+| 1920×1080, 1280×720, 320×240, 398×224, 406×720 (portrait), grayscale | all decoded to short side 240, 3 channels; identical model input shape |
+| Frame order | the frame number written into each test frame is read back in order |
+| Missing file, non-video file, clip longer than the limit | `ClipReadError` with a clear message |
+| Uniform sampling | covers the whole clip, one frame per segment, deterministic in eval, random in train |
+| Clips shorter than needed | no index past the end (last frame repeated) |
+| Stride sampling, 3 eval views | correct spacing; views start at 0 and end at the last frame |
+| Sliding windows | 12 s video → 8 windows of 5 s (0–5 … 7–12); 12.5 s → extra window ending at 12.5 s; 3 s video → one window |
+| Augmentation | same crop / flip for every frame; degradation keeps shape, lowers sharpness; seeded runs repeat, new epoch changes |
+| All presets | expected shapes, including `TCHW` for VideoMAE; 3-crop eval covers both edges |
+| CSV loading | Ahmed's exact header; `uncertain` dropped; split filter; path rebase; unknown label / duplicate id / missing column refused |
+| Cache script end to end | F1.3-style CSV → cache → `clips_cached.csv` → dataset item |
+| Pose slots | same person keeps the same slot when the detector order changes; smallest person dropped; empty frames padded |
+| ROI grouping | the meeting pair is found, the lonely person and people only passing by are ignored; ROI square, inside the frame, built from the "close" frames |
+| ROI zoom | 1080p scene, 110 px people: 24 px (full frame) → 119 px (ROI) |
+| Live ROI | full-res JPEG windows, crop per group, `skip` / `people` / `full` fallbacks; frame ids match `tracking.jsonl` |
+| ROI cache end to end | tracking files → ROI cache → `roi_mode` per label in the report → dataset; missing tracking file reported, not a crash; `roi_area_fraction` in the shortcut table |
+| `track_clips.py` wiring | run against a stub of `ml/Task_2_Person_Detection` (same function names): one file per clip, failures reported, resume skips done clips |
+| **Real F1.3 file** (`clips_rwf_split.csv`, branch `Ahmed`) | loads 1,976 clips: train 776 fight / 800 non-fight, val 200 / 200 (same as F1.3 §5.1); no group in both splits; subtypes 906 normal, 68 crowd, 14 fall, 5 play, 4 hug, 3 sport |
+
+**Not tested yet:** the real RWF-2000 videos (not in the repo, 9.4 GB) → notebook; `track_clips.py` with the real YOLO11m + BoT-SORT (only its wiring is tested; needs a GPU runtime); `PoseExtractor` with the real `ultralytics` model (only the slot logic is tested).
+
+### 8. How to run
+
+```bash
+pip install -r requirements.txt
+python -m pytest -q
+python scripts/preview_clip.py --video clip.avi --out preview.jpg
+python scripts/check_shortcut.py --csv clips_rwf_split.csv --splits val --new-prefix /path/to/RWF-2000 --per-class 200
+python scripts/build_cache.py   --csv clips_rwf_split.csv --new-prefix /path/to/RWF-2000 --out-dir fight_cache_240 --workers 2
+```
+
+On Colab: `Run_F2_2_Colab.ipynb`, top to bottom.
+
+### 9. Open items
+
+1. **F1.5 (Mahmoud):** the approach decides the preset (F2.1), and **full frame vs person ROI** must be compared (section 3b). If it is pose-based, `fight_model/pose.py` is ready; pose should then run on the ROI crops, not on 240 p full frames.
+2. **Campus test set (R-01, R-02):** `F2_Campus_Data_Plan.md` — permissions this week, then staged fights, hard negatives and ≥ 10 camera-hours of ordinary footage. Without it, no number says how the system works on our cameras.
+3. **Compute (R-07):** measured in F2.1 once the model is known: time per window (detector + tracker + fight model) on the demo GPU × cameras. The ROI `skip` fallback runs the fight model only when people are close.
+4. **Run the notebook on the real data** and replace the table in section 3 with the real AUCs; commit `shortcut_auc.md` and `cache_report.json`.
+5. **F1.4 numbers vs F1.3 files:** the F1.4 README reports 1,281 train / 322 val clips (1,603 total), the current F1.3 files have 1,576 / 400 (1,976). F1.4 should be re-checked with the current files.
+6. **No test set yet** (F1.3: comes from CCTV-Fights / UCF-Crime / the campus plan). Everything F2.4 reports on RWF-2000 is a validation number.
+7. **Folder name:** this folder is `ml/fight/F2_Fight_Model/`. The other fight folders (`ml/Fight (5)/...`, `F1.4/` at the root) should move under one `ml/fight/` folder; the notebook path to the split CSV must follow.
+
+### Files
+
+| File | What |
+|---|---|
+| `fight_model/config.py` | `ClipInputConfig`, presets |
+| `fight_model/video.py` | decoding at 240 p, sampling, sliding windows |
+| `fight_model/transforms.py` | degradation, crop, flip, 3 crops, normalize |
+| `fight_model/data.py` | F1.3 CSV loader, `ClipLoader`, `FightClipDataset` |
+| `fight_model/cache.py` | 240 p H.264 cache |
+| `fight_model/shortcut.py` | ROC-AUC and quality features |
+| `fight_model/roi.py` | person-centred ROI: groups of close people, crops, live helper |
+| `fight_model/pose.py` | pose input (only if F1.5 picks pose) |
+| `scripts/build_cache.py` | full-frame or ROI cache (`--tracks-dir`) |
+| `scripts/track_clips.py` | Task 2 detection + tracking on every training clip (GPU) |
+| `scripts/check_shortcut.py`, `preview_clip.py` | checks |
+| `F2_Campus_Data_Plan.md` | campus test set, hard negatives, false alarms per hour |
+| `tests/` | 57 tests |
+| `Run_F2_2_Colab.ipynb` | real-data run |
