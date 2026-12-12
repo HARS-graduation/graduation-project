@@ -4,14 +4,85 @@
 
 | Task | Status |
 |---|---|
-| F2.1 Fight Model Setup | Waiting for F1.5 (approach not chosen yet) |
+| **F2.1 Fight Model Setup** | **Done**: r2plus1d_18 (Kinetics-400), preset checked against the weights, 13.9 ms per clip on a T4 |
 | **F2.2 Video Clip Input & Frame / Pose Preparation** | **Done (code + 75 tests): full-frame input and person-centred ROI input; resolution, black-border, brightness and sharpness shortcuts handled. Real-data run: notebook ready (`Run_F2_2_Colab.ipynb`), results to be added** |
-| F2.3 Fight Classifier & Fight Score Output | To do (needs F2.1) |
-| F2.4 Training / Fine-tuning & Threshold Selection | To do (needs F2.3) |
+| **F2.3 Fight Classifier & Fight Score Output** | **Done**: one-logit head, `scripts/predict.py` (F1.4 clip and event formats) |
+| **F2.4 Training / Fine-tuning & Threshold Selection** | **Done**: val ROC-AUC **0.949**, threshold 0.70 → recall 0.815, FPR 0.085 (RWF-2000 val, 2026-12-12) |
 
 > The dependency table lists F2.2 as depending on "F2.1, 2.2" (itself). The real dependency is F2.1 for the final preset only; everything else in F2.2 does not depend on the model and was done first.
 
 ---
+
+## F2.1 / F2.3 / F2.4 — Model, fight score, training and threshold
+
+**Why this approach.** F1.5 (Mahmoud) compared hand-made features only: motion features + gradient boosting reach val AUC **0.855** (and 0.858 on 240 px copies, so motion is real signal), while quality "meta" features alone reach 0.78 (the shortcut F2.2 removes). The video model and pose rows of F1.5 were not run. A pretrained video network learns motion directly from the frames, so F2 starts from one and must beat **0.855** on the same validation set to justify itself.
+
+**F2.1 setup (`fight_model/model.py`).** torchvision Kinetics-400 backbones, so Colab needs nothing beyond torch / torchvision:
+
+| backbone | params | input preset | note |
+|---|---|---|---|
+| **`r2plus1d_18`** (default) | 31.3 M | `r2plus1d_18`: 16 frames, 128 → 112 | light, fast on a T4 |
+| `r3d_18` / `mc3_18` | 33.2 M / 11.5 M | same | alternatives of the same family |
+| `mvit_v2_s` | 34.2 M | `mvit_v2_s`: 16 frames, 256 → 224 | transformer, slower, needs batch 8 |
+
+The original head is replaced by dropout + one linear output (one logit per clip). `scripts/setup_check.py` loads the weights, compares what they expect (crop, mean, std) with the F2.2 preset, runs real cached clips and measures milliseconds per clip at batch 1 (live camera) and batch 8.
+
+**F2.3 fight score.** `fight_score = sigmoid(logit)` in 0..1; with several views (3 crops at evaluation) the view scores are averaged. `scripts/predict.py` writes exactly the F1.4 formats: `clip_id,score` for clips, `video,start_sec,end_sec,score` for 5 s windows every 1 s on long videos (`--tracks tracking.jsonl` scores each group of close people instead and adds their `track_ids`, the field F3.1 / F3.3 need).
+
+**F2.4 training (`scripts/train.py`).**
+- input: the F2.2 cache (`clips_cached.csv`), train split for training, val for model selection;
+- epoch 0 trains only the new head, then all layers: AdamW (backbone 1e-4, head 1e-3), cosine decay, mixed precision, gradient clipping;
+- best epoch = highest val AUC (lower val loss on a tie); early stop after 4 epochs without improvement;
+- checkpoints on Drive every epoch (`--resume` after a Colab disconnect);
+- final val scores with 3 crops; threshold = **lowest FPR with recall ≥ 0.80 on the F1.4 grid 0.05…0.95**, the same rule and grid as `evaluate_fight.py` (checked: both give the same threshold), then F1.4's script is run on the predictions (`--f14-script`);
+- report: AUC, metrics at 0.5 and at the threshold, and **AUC inside source-resolution groups** (≤240, 241–480, >480 px) as in F1.5: a model that learned resolution would fall to ~0.5 inside each group.
+
+**Tested (CPU, random weights, synthetic clips where "fight" = fast jerky motion, "non-fight" = slow walk, resolutions mixed in both classes):** the network learns it (val AUC 1.0 within 2 epochs, also 1.0 inside each resolution group); the threshold equals F1.4's; resume continues from the last epoch; both predict modes write F1.4-format files; `setup_check.py` runs. These tests check the code, not fight detection: real numbers come from the Colab run.
+
+### Result on RWF-2000 (Colab T4, 2026-12-12, `results/f2_model_r2plus1d_18/`)
+
+**F2.1 setup check:** `R2Plus1D_18_Weights.KINETICS400_V1` (Kinetics-400 top-1 67.5 %), 31.3 M parameters; crop and mean/std of the `r2plus1d_18` preset match the weights; scores in 0..1, no NaN; **13.9 ms per 5 s clip** (batch 1), 10.7 ms (batch 8). The fight model alone could serve ~70 cameras at one window per second; clip loading (1.1 s per clip from Drive here) and detection + tracking, not the fight model, set the real limit (to be measured in F3.4 on the demo machine).
+
+**F2.4 training:** 6 epochs (early stop), best epoch 1; ~5 min per epoch (the first 17 min while Drive warmed up).
+
+| epoch | train loss | val AUC | val loss |
+|---|---|---|---|
+| 0 (head only) | 0.694 | 0.856 | 0.592 |
+| **1** | 0.424 | **0.938** | **0.419** |
+| 2 | 0.316 | 0.920 | 0.613 |
+| 3 | 0.279 | 0.925 | 0.457 |
+| 4 | 0.233 | 0.922 | 0.549 |
+| 5 | 0.197 | 0.931 | 0.497 |
+
+Train loss keeps falling while val AUC stays ~0.92–0.93 after epoch 1: the model starts to fit the 1,576 training clips. Best epoch 1 is used.
+
+**Final evaluation (best epoch, 3 crops, F1.4 `evaluate_fight.py`):**
+
+| | value |
+|---|---|
+| **val ROC-AUC** | **0.949** (F1.5 baseline: 0.855) |
+| threshold (lowest FPR with recall ≥ 0.80) | **0.70** |
+| at 0.70: precision / recall / FPR | 0.906 / 0.815 / 0.085 (TP 163, FP 17, FN 37, TN 183) |
+| at 0.50: precision / recall / FPR | 0.856 / 0.895 / 0.150 |
+
+Other points of the same curve, useful for the sensitivity levels of F1.1 §5:
+
+| threshold | recall | FPR | precision |
+|---|---|---|---|
+| 0.45 | 0.940 | 0.175 | 0.843 |
+| 0.60 | 0.870 | 0.135 | 0.866 |
+| **0.70** | **0.815** | **0.085** | **0.906** |
+| 0.75 | 0.725 | 0.055 | 0.929 |
+
+The threshold sits at the edge of the recall rule: at 0.75 recall already falls to 0.725.
+
+**No resolution shortcut (H3):** AUC inside each source-resolution group stays high: ≤240 px **0.959** (137 clips), 241–480 px **0.922** (99), >480 px **0.894** (164). A model that had learned resolution would be near 0.5 inside each group.
+
+**False alarms by F1.1 subtype (threshold 0.70):** play 2 / 4, crowd 3 / 13, normal 12 / 179 (6.7 %), fall 0 / 2, hug 0 / 1, sport 0 / 1. Play-fighting and crowds fool the model most, as expected (R-01); some false alarms score above 0.99. The counts of hard negatives are far too small for rates; the campus Set B is what can measure them.
+
+**PoC hypotheses:** H1 (AUC > 0.855) **met: 0.949**. H2 (recall ≥ 0.80) **met: 0.815 at FPR 0.085**. H3 (no quality shortcut) **met** at the input (F2.2) and at the output (AUC by resolution). H4 (fight model fast enough) **met for the model** (13.9 ms per clip); end-to-end latency with detection + tracking still to be measured.
+
+**Honest limits.** Best epoch and threshold were both chosen on RWF-2000 val, and the numbers are reported on the same val: they are optimistic. The threshold is chosen on RWF-2000 val, the same clips it is reported on, and with the F1.4 rule it sits right at the recall-0.80 edge: on new cameras recall can fall below 0.80. Until a test set exists (campus plan, CCTV-Fights), every number is a validation number.
 
 ## F2.2 — Video Clip Input & Frame / Pose Preparation
 
@@ -238,7 +309,7 @@ Values are the ones published with each pretrained model (PyTorchVideo, torchvis
 
 ### 7. Testing done
 
-`python -m pytest -q` → **77 passed** (synthetic videos generated by the tests).
+`python -m pytest -q` → **81 passed** (the 4 model tests need torch + torchvision) (synthetic videos generated by the tests).
 
 | Check | Result |
 |---|---|
@@ -289,7 +360,7 @@ On Colab: `Run_F2_2_Colab.ipynb`, top to bottom. It downloads RWF-2000 from Zeno
 5. **F1.4 numbers vs F1.3 files:** the F1.4 README reports 1,281 train / 322 val clips (1,603 total), the current F1.3 files have 1,576 / 400 (1,976). F1.5 already uses the current files (1,976, 0 missing); F1.4's own README should be updated.
 8. **F1.5 code:** `f1_5_baselines.py`, `fight_common.py` are not in the repo (only the notebook and outputs), so the exact definition of `meta_border` etc. cannot be checked yet.
 6. **No test set yet** (F1.3: comes from CCTV-Fights / UCF-Crime / the campus plan). Everything F2.4 reports on RWF-2000 is a validation number.
-7. **Folder name:** this folder is `ml/fight/F2_Fight_Model/`. The other fight folders (`ml/Fight (5)/...`, `F1.4/` at the root) should move under one `ml/fight/` folder; the notebook path to the split CSV must follow.
+7. **Folder name:** this folder is `ml/F2_Fight_Model/`, next to `ml/Task_2_Person_Detection/`. The other fight folders (`ml/Fight (5)/...`, `F1.4/` and `F1.5Fight/` at the root) should follow the same pattern under `ml/` before merging.
 
 ### Files
 
@@ -309,5 +380,11 @@ On Colab: `Run_F2_2_Colab.ipynb`, top to bottom. It downloads RWF-2000 from Zeno
 | `scripts/check_shortcut.py`, `preview_clip.py` | checks |
 | `scripts/demo_roi.py` | ROI groups and crops on a real video + its tracking.jsonl (pictures per window) |
 | `F2_Campus_Data_Plan.md` | campus test set, hard negatives, false alarms per hour |
-| `tests/` | 77 tests |
+| `fight_model/model.py` | F2.1 / F2.3: backbone + fight head, checkpoint loading |
+| `fight_model/metrics.py` | F2.4: AUC, F1.4 threshold rule, AUC by resolution |
+| `scripts/setup_check.py` | F2.1 check (weights vs preset, forward, ms per clip) |
+| `scripts/train.py` | F2.3 + F2.4 training, threshold, report, F1.4 evaluation |
+| `scripts/predict.py` | F2.3 scores: clips or long videos (F1.4 formats) |
+| `Run_F2_Model_Colab.ipynb` | F2.1–F2.4 on Colab T4 from the Drive cache |
+| `tests/` | 81 tests |
 | `Run_F2_2_Colab.ipynb` | real-data run |

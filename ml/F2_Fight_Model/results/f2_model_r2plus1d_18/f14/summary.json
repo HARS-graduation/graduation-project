@@ -1,0 +1,51 @@
+{
+  "mode": "clip",
+  "main": {
+    "threshold": 0.7,
+    "clips": 400,
+    "tp": 163,
+    "fp": 17,
+    "fn": 37,
+    "tn": 183,
+    "precision": 0.9055555555555556,
+    "recall": 0.815,
+    "f1": 0.8578947368421053,
+    "accuracy": 0.865,
+    "false_positive_rate": 0.085,
+    "fp_rate_by_subtype": {
+      "crowd": {
+        "clips": 13,
+        "false_positives": 3,
+        "rate": 0.23076923076923078
+      },
+      "fall_or_accident": {
+        "clips": 2,
+        "false_positives": 0,
+        "rate": 0.0
+      },
+      "hug": {
+        "clips": 1,
+        "false_positives": 0,
+        "rate": 0.0
+      },
+      "normal": {
+        "clips": 179,
+        "false_positives": 12,
+        "rate": 0.0670391061452514
+      },
+      "play": {
+        "clips": 4,
+        "false_positives": 2,
+        "rate": 0.5
+      },
+      "sport": {
+        "clips": 1,
+        "false_positives": 0,
+        "rate": 0.0
+      }
+    }
+  },
+  "roc_auc": 0.949175,
+  "uncertain_excluded": 0,
+  "threshold_for_recall_target": 0.7
+}

@@ -118,6 +118,9 @@ PRESETS = {
                                    model_short_side=128, crop_size=112,
                                    mean=(0.43216, 0.394666, 0.37645),
                                    std=(0.22803, 0.22145, 0.216989)),
+    # torchvision mvit_v2_s (Kinetics-400): 16 frames, resize 256, crop 224, mean 0.45 / std 0.225
+    "mvit_v2_s": ClipInputConfig(num_frames=16, sampling="uniform",
+                                 model_short_side=256, crop_size=224),
     # VideoMAE base (HuggingFace, Kinetics-400): 16 frames, 224, ImageNet stats, (T, C, H, W)
     "videomae_base": ClipInputConfig(num_frames=16, sampling="uniform",
                                      model_short_side=224, crop_size=224,

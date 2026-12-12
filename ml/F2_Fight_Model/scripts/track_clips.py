@@ -21,7 +21,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-TASK2 = ROOT.parents[1] / "Task_2_Person_Detection"   # ml/Task_2_Person_Detection
+# ml/Task_2_Person_Detection, next to this folder (ml/F2_Fight_Model) or one level up
+TASK2 = next((p for p in (ROOT.parent / "Task_2_Person_Detection",
+                          ROOT.parents[1] / "Task_2_Person_Detection") if p.is_dir()),
+             ROOT.parent / "Task_2_Person_Detection")
 
 from fight_model.data import rebase_path  # noqa: E402
 

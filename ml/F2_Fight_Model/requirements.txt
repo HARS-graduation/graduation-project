@@ -2,5 +2,8 @@
 numpy>=1.24
 opencv-python>=4.8   # Colab has it already; headless would clash with it
 pytest>=7
+# F2.1-F2.4 (Colab already has them)
+torch>=2.1
+torchvision>=0.16
 # optional: pose-based approach only (F1.5 decides)
 # ultralytics==8.4.224

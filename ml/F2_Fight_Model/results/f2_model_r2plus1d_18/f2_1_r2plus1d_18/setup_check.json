@@ -1,0 +1,69 @@
+{
+  "backbone": "r2plus1d_18",
+  "preset": "r2plus1d_18",
+  "device": "cuda",
+  "gpu": "Tesla T4",
+  "torch": "2.14.1+cu130",
+  "weights": {
+    "name": "R2Plus1D_18_Weights.KINETICS400_V1",
+    "kinetics400_acc": {
+      "acc@1": 67.463,
+      "acc@5": 86.175
+    },
+    "expects": {
+      "crop": [
+        112,
+        112
+      ],
+      "resize": [
+        128,
+        171
+      ],
+      "mean": [
+        0.4322,
+        0.3947,
+        0.3765
+      ],
+      "std": [
+        0.228,
+        0.2215,
+        0.217
+      ]
+    }
+  },
+  "preset_matches_weights": {
+    "crop": true,
+    "mean_std": true
+  },
+  "params": {
+    "total": 31300638,
+    "trainable": 31300638
+  },
+  "forward": {
+    "input_shape": [
+      8,
+      3,
+      16,
+      112,
+      112
+    ],
+    "scores": [
+      0.6922,
+      0.6832,
+      0.6711,
+      0.6843,
+      0.5491,
+      0.549,
+      0.5037,
+      0.6252
+    ],
+    "scores_in_0_1": true,
+    "nan": false
+  },
+  "load_seconds_per_clip": 1.146,
+  "speed_ms_per_clip": {
+    "batch_1": 13.9,
+    "batch_8": 10.7
+  },
+  "cameras_at_1_window_per_s": 71
+}

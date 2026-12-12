@@ -1,0 +1,54 @@
+{
+  "backbone": "r2plus1d_18",
+  "best_epoch": 1,
+  "epochs_run": 6,
+  "final_eval_crops": 3,
+  "threshold": 0.7,
+  "val": {
+    "auc": 0.949175,
+    "log_loss": 0.32254752548419924,
+    "at_0.5": {
+      "threshold": 0.5,
+      "precision": 0.8564593301435407,
+      "recall": 0.895,
+      "f1": 0.8753056234718828,
+      "fpr": 0.15,
+      "accuracy": 0.8725,
+      "tp": 179,
+      "fp": 30,
+      "fn": 21,
+      "tn": 170
+    },
+    "recall_target": 0.8,
+    "at_recall_target": {
+      "threshold": 0.7,
+      "precision": 0.9055555555555556,
+      "recall": 0.815,
+      "f1": 0.8578947368421053,
+      "fpr": 0.085,
+      "accuracy": 0.865,
+      "tp": 163,
+      "fp": 17,
+      "fn": 37,
+      "tn": 183
+    },
+    "auc_by_source_height": {
+      "241-480": {
+        "n": 99,
+        "n_fight": 70,
+        "auc": 0.9216748768472907
+      },
+      "<=240": {
+        "n": 137,
+        "n_fight": 18,
+        "auc": 0.9593837535014006
+      },
+      ">480": {
+        "n": 164,
+        "n_fight": 112,
+        "auc": 0.8940590659340659
+      }
+    }
+  },
+  "note": "validation numbers (RWF-2000 val); the threshold is chosen on the same set, so its precision / FPR are optimistic until a test set exists"
+}
