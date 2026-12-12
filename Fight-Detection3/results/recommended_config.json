@@ -1,0 +1,15 @@
+{
+  "threshold": 0.7,
+  "window_s": 5,
+  "stride_s": 1,
+  "smoothing": "3_of_5",
+  "warmup_windows": 3,
+  "confirmation_s": 0,
+  "end_below_windows": 3,
+  "cooldown_s": 30,
+  "override_enabled": false,
+  "override_threshold": 0.9,
+  "override_min_jump": 0.2,
+  "override_windows": 3,
+  "override_validation": "synthetic_only"
+}

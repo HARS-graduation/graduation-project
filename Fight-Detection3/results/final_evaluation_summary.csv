@@ -1,0 +1,2 @@
+configuration,precision,recall,f1,false_alarms,false_alarms_per_hour,mean_delay,median_delay,evaluation_scope,override_enabled
+Experiment_B,1.0,1.0,1.0,0,0.0,4.88888888888889,5.0,development,False
