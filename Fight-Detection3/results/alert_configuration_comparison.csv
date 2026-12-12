@@ -1,0 +1,4 @@
+configuration,precision,recall,f1,false_alarms,false_alarms_per_hour,mean_delay,median_delay
+Baseline,1.0,1.0,1.0,0,0.0,7.222222222222223,7.0
+Experiment_A,1.0,1.0,1.0,0,0.0,5.222222222222223,5.0
+Experiment_B,1.0,1.0,1.0,0,0.0,4.88888888888889,5.0

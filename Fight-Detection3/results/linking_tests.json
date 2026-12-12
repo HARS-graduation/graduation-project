@@ -1,0 +1,8 @@
+{
+  "candidate_selection": "passed",
+  "unrelated_track_exclusion": "passed",
+  "missing_evidence": "passed",
+  "lifecycle": "passed",
+  "schema_validation": "passed",
+  "scope": "synthetic"
+}

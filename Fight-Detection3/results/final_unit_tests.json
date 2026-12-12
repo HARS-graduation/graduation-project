@@ -1,0 +1,19 @@
+{
+  "passed": 12,
+  "total": 12,
+  "type": "synthetic",
+  "tests": {
+    "Normal Activity": true,
+    "Single Spike Rejection": true,
+    "Alert Lifecycle": true,
+    "Cooldown Suppression": true,
+    "Cooldown Expiry": true,
+    "Override Minimum Duration": true,
+    "Noise Rejection": true,
+    "Successful Override": true,
+    "Disabled Override": true,
+    "Peak Score Preservation": true,
+    "Gradual Increase Rejection": true,
+    "Sharp Increase Detection": true
+  }
+}

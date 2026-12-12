@@ -1,0 +1,17 @@
+{
+  "status": "INSUFFICIENT_EVIDENCE",
+  "configurations_evaluated": 49,
+  "distinct_metric_outcomes": 1,
+  "recurring_fights": 0,
+  "override_activations": 3,
+  "selected_config": {
+    "threshold": 0.7,
+    "warmup_windows": 3,
+    "confirmation_s": 0,
+    "cooldown_s": 30,
+    "override_enabled": false,
+    "override_threshold": null,
+    "minimum_jump": null,
+    "override_confirmation_windows": null
+  }
+}
