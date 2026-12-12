@@ -57,6 +57,14 @@ DO $$ BEGIN
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 DO $$ BEGIN
+    CREATE TYPE fight_severity AS ENUM ('low', 'medium', 'high', 'critical');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+    CREATE TYPE fight_status AS ENUM ('active', 'confirmed', 'dismissed', 'resolved');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
     CREATE TYPE user_role AS ENUM (
         'security_operator',
         'college_admin',
@@ -286,6 +294,72 @@ COMMENT ON COLUMN tracking_frames.tracks IS
     'Array of {track_id, global_id, bbox, confidence, class_name}. Validated by the API before insert.';
 COMMENT ON COLUMN tracking_frames.frame_id IS
     'Frame counter reported by the AI pipeline. Not unique across cameras.';
+
+-- ---------------------------------------------------------------------
+-- 5c. Fight events (F4 contract)
+--     One row per detected fight. event_id is the producer idempotency key:
+--     a retry collides on the primary key and is ignored. The API "timestamp"
+--     is stored as observed_at to match tracking_frames.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS fight_events (
+    event_id            text PRIMARY KEY,
+    camera_id           text NOT NULL REFERENCES cameras(camera_id) ON DELETE CASCADE,
+    schema_version      text NOT NULL DEFAULT '1.0'
+                        CHECK (schema_version ~ '^[0-9]+\.[0-9]+$'),
+    observed_at         timestamptz NOT NULL,
+    start_time          timestamptz,
+    end_time            timestamptz,
+    frame_id            bigint CHECK (frame_id IS NULL OR frame_id >= 0),
+    confidence          numeric(4,3) NOT NULL CHECK (confidence BETWEEN 0 AND 1),
+    severity            fight_severity NOT NULL,
+    status              fight_status NOT NULL DEFAULT 'active',
+    involved_track_ids  jsonb NOT NULL DEFAULT '[]'::jsonb,
+    bounding_boxes      jsonb NOT NULL DEFAULT '[]'::jsonb,
+    clip_url            text CHECK (clip_url IS NULL OR length(clip_url) <= 1024),
+    snapshot_url        text CHECK (
+                            snapshot_url IS NULL OR length(snapshot_url) <= 1024
+                        ),
+    metadata_json       jsonb NOT NULL DEFAULT '{}'::jsonb,
+    received_at         timestamptz NOT NULL DEFAULT now(),
+    reviewed_by         text CHECK (
+                            reviewed_by IS NULL OR length(reviewed_by) BETWEEN 1 AND 64
+                        ),
+    reviewed_at         timestamptz,
+    review_note         text CHECK (
+                            review_note IS NULL OR length(review_note) <= 500
+                        ),
+
+    CONSTRAINT fight_events_window_order CHECK (
+        start_time IS NULL OR end_time IS NULL OR end_time >= start_time
+    ),
+    CONSTRAINT fight_events_review_pair CHECK (
+        (reviewed_by IS NULL AND reviewed_at IS NULL)
+        OR (reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)
+    ),
+    CONSTRAINT fight_events_observed_not_after_receipt CHECK (
+        observed_at <= received_at + interval '10 minutes'
+    )
+);
+
+CREATE INDEX IF NOT EXISTS fight_events_camera_time_idx
+    ON fight_events (camera_id, observed_at DESC);
+CREATE INDEX IF NOT EXISTS fight_events_time_idx
+    ON fight_events (observed_at DESC);
+CREATE INDEX IF NOT EXISTS fight_events_status_time_idx
+    ON fight_events (status, observed_at DESC);
+CREATE INDEX IF NOT EXISTS fight_events_severity_time_idx
+    ON fight_events (severity, observed_at DESC);
+
+COMMENT ON TABLE fight_events IS
+    'One row per fight detection. event_id is the producer idempotency key; a retry is ignored.';
+COMMENT ON COLUMN fight_events.observed_at IS
+    'Detection time reported by the producer. Exposed as "timestamp" in the API.';
+COMMENT ON COLUMN fight_events.involved_track_ids IS
+    'JSON array of local or global track IDs involved in the fight.';
+COMMENT ON COLUMN fight_events.bounding_boxes IS
+    'JSON array of {x1, y1, x2, y2, track_id, confidence} evidence boxes.';
+COMMENT ON COLUMN fight_events.metadata_json IS
+    'Optional model diagnostics. Free-form jsonb for forward compatibility.';
 
 -- ---------------------------------------------------------------------
 -- 6. Alert actions (append-only)

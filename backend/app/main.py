@@ -37,7 +37,9 @@ from . import repository as repo
 from .config import Settings
 from .db import connect, init_db, utc_now
 from .errors import ApiError, error_body
-from .realtime import TrackingConnectionManager
+from .realtime import FightConnectionManager, TrackingConnectionManager
+from .routers.fights import router as fights_router
+from .routers.fights import ws_router as fights_ws_router
 from .schemas import (
     AlertAccepted,
     AlertCreate,
@@ -106,6 +108,7 @@ def build_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     tracking_state: dict[str, dict[str, Any]] = {}
     manager = TrackingConnectionManager()
+    app.state.fight_manager = FightConnectionManager()
 
     def _frame_payload(frame: dict[str, Any]) -> dict[str, Any]:
         return TrackingFrameOut(**frame).model_dump(mode="json")
@@ -120,7 +123,7 @@ def build_app(settings: Settings | None = None) -> FastAPI:
             routes=app.routes,
         )
         for path, path_item in openapi_schema.get("paths", {}).items():
-            if path.startswith("/api/v1/tracking"):
+            if path.startswith(("/api/v1/tracking", "/api/v1/fights")):
                 continue
             for operation in path_item.values():
                 if isinstance(operation, dict):
@@ -156,7 +159,9 @@ def build_app(settings: Settings | None = None) -> FastAPI:
             for error in exc.errors()
         ]
         status_code = (
-            422 if request.url.path.startswith("/api/v1/tracking") else 400
+            422
+            if request.url.path.startswith(("/api/v1/tracking", "/api/v1/fights"))
+            else 400
         )
         return JSONResponse(
             status_code=status_code,
@@ -219,6 +224,12 @@ def build_app(settings: Settings | None = None) -> FastAPI:
                 "POST /api/v1/tracking/ingest",
                 "GET /api/v1/tracking/{camera_id}/latest",
                 "WS /api/v1/ws/tracking/{camera_id}",
+                "POST /api/v1/fights/ingest",
+                "GET /api/v1/fights",
+                "GET /api/v1/fights/{event_id}",
+                "PATCH /api/v1/fights/{event_id}",
+                "WS /api/v1/ws/fights",
+                "WS /api/v1/ws/fights/{camera_id}",
                 "GET /api/v1/cameras",
                 "GET /api/v1/cameras/{camera_id}",
                 "POST /api/v1/cameras",
@@ -548,6 +559,9 @@ def build_app(settings: Settings | None = None) -> FastAPI:
             )
         response.status_code = 201
         return CameraOut(**camera)
+
+    app.include_router(fights_router)
+    app.include_router(fights_ws_router)
 
     return app
 

@@ -31,6 +31,14 @@ AlertStatus = Literal["new", "confirmed", "dismissed"]
 
 CameraStatus = Literal["online", "offline", "frozen", "unknown"]
 
+FightSeverity = Literal["low", "medium", "high", "critical"]
+
+FightStatus = Literal["active", "confirmed", "dismissed", "resolved"]
+
+FightReviewStatus = Literal["confirmed", "dismissed", "resolved"]
+
+FightAlertType = Literal["fight_alert", "fight_update"]
+
 # AI services may miss the clock by a small amount; anything further ahead is a bug.
 MAX_CLOCK_SKEW = timedelta(minutes=5)
 
@@ -293,3 +301,167 @@ class TrackingFrameOut(BaseModel):
     frame_height: int | None = None
     tracks: list[TrackedPerson] = Field(default_factory=list)
     received_at: datetime
+
+
+class FightBoundingBox(BaseModel):
+    """One fight evidence box in pixel coordinates."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    x1: float = Field(ge=0)
+    y1: float = Field(ge=0)
+    x2: float = Field(ge=0)
+    y2: float = Field(ge=0)
+    track_id: int | str | None = None
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+
+    @field_validator("x1", "y1", "x2", "y2")
+    @classmethod
+    def _finite(cls, value: float) -> float:
+        if not math.isfinite(value):
+            raise ValueError("bounding box coordinates must be finite numbers")
+        return value
+
+    @field_validator("track_id", mode="before")
+    @classmethod
+    def _normalise_track_id(cls, value):
+        if isinstance(value, bool):
+            raise ValueError("track_id must be an integer or a string")
+        if isinstance(value, str):
+            stripped = value.strip()
+            if not stripped:
+                raise ValueError("track_id cannot be empty or whitespace")
+            return stripped
+        return value
+
+    @field_validator("x2")
+    @classmethod
+    def _x2_after_x1(cls, value: float, info) -> float:
+        x1 = info.data.get("x1")
+        if x1 is not None and value <= x1:
+            raise ValueError("bounding box must satisfy x2 > x1")
+        return value
+
+    @field_validator("y2")
+    @classmethod
+    def _y2_after_y1(cls, value: float, info) -> float:
+        y1 = info.data.get("y1")
+        if y1 is not None and value <= y1:
+            raise ValueError("bounding box must satisfy y2 > y1")
+        return value
+
+
+class FightMetadata(BaseModel):
+    """Optional model diagnostics; unknown keys are kept for forward compatibility."""
+
+    model_config = ConfigDict(extra="allow")
+
+    model_name: str | None = Field(default=None, max_length=120)
+    fps: float | None = Field(default=None, gt=0)
+    duration_sec: float | None = Field(default=None, ge=0)
+    threshold: float | None = Field(default=None, ge=0.0, le=1.0)
+
+
+class FightEventCreate(BaseModel):
+    """One fight detection event posted by the AI pipeline."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: str = Field(pattern=r"^\d+\.\d+$")
+    event_id: str = Field(min_length=1, max_length=128)
+    camera_id: str = Field(
+        min_length=1, max_length=64, pattern=r"^CAM-[A-Za-z0-9_-]+$"
+    )
+    timestamp: AwareDatetime = Field(
+        description="Detection time, ISO-8601 with offset; stored as UTC."
+    )
+    start_time: AwareDatetime | None = None
+    end_time: AwareDatetime | None = None
+    frame_id: int | None = Field(default=None, ge=0)
+    confidence: float = Field(ge=0.0, le=1.0)
+    severity: FightSeverity
+    status: FightStatus = "active"
+    involved_track_ids: list[int | str] = Field(default_factory=list)
+    bounding_boxes: list[FightBoundingBox] = Field(default_factory=list)
+    clip_url: str | None = Field(default=None, max_length=1024)
+    snapshot_url: str | None = Field(default=None, max_length=1024)
+    metadata: FightMetadata | None = None
+
+    @field_validator("event_id")
+    @classmethod
+    def _strip_event_id(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("event_id cannot be empty or whitespace")
+        return stripped
+
+    @field_validator("timestamp", "start_time", "end_time")
+    @classmethod
+    def _normalise_timestamp(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
+        return value.astimezone(timezone.utc)
+
+    @field_validator("involved_track_ids")
+    @classmethod
+    def _check_involved_track_ids(cls, value: list[int | str]) -> list[int | str]:
+        normalised: list[int | str] = []
+        for item in value:
+            if isinstance(item, bool):
+                raise ValueError("involved_track_ids must be integers or strings")
+            if isinstance(item, str):
+                stripped = item.strip()
+                if not stripped:
+                    raise ValueError("involved_track_ids cannot contain blanks")
+                if len(stripped) > 64:
+                    raise ValueError("each involved track ID is at most 64 characters")
+                normalised.append(stripped)
+            else:
+                normalised.append(item)
+        if len(set(normalised)) != len(normalised):
+            raise ValueError("involved_track_ids must be unique")
+        return normalised
+
+    @model_validator(mode="after")
+    def _check_time_window(self):
+        if (
+            self.start_time is not None
+            and self.end_time is not None
+            and self.end_time < self.start_time
+        ):
+            raise ValueError("end_time cannot be earlier than start_time")
+        return self
+
+
+class FightEventOut(FightEventCreate):
+    received_at: datetime
+    reviewed_by: str | None = Field(default=None, max_length=64)
+    reviewed_at: datetime | None = None
+
+
+class FightIngestResponse(BaseModel):
+    status: str = "accepted"
+    event_id: str
+    camera_id: str
+    duplicate: bool = False
+    received_at: datetime
+
+
+class FightListResponse(BaseModel):
+    items: list[FightEventOut]
+    total: int
+    limit: int
+    offset: int
+
+
+class FightReviewUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: FightReviewStatus
+    note: str | None = Field(default=None, max_length=500)
+
+
+class FightAlertEnvelope(BaseModel):
+    type: FightAlertType
+    event: FightEventOut
+    timestamp: AwareDatetime

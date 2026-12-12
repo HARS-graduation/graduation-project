@@ -11,7 +11,7 @@ import sqlite3
 from datetime import datetime, timezone
 from typing import Any
 
-from .schemas import AlertCreate, CameraCreate, TrackingFrameIngest
+from .schemas import AlertCreate, CameraCreate, FightEventCreate, TrackingFrameIngest
 
 
 class UnknownCamera(Exception):
@@ -37,6 +37,19 @@ class CameraAlreadyExists(Exception):
     def __init__(self, camera_id: str) -> None:
         super().__init__(camera_id)
         self.camera_id = camera_id
+
+
+class FightNotFound(Exception):
+    def __init__(self, event_id: str) -> None:
+        super().__init__(event_id)
+        self.event_id = event_id
+
+
+class InvalidFightTransition(Exception):
+    def __init__(self, current: str, requested: str) -> None:
+        super().__init__(f"{current} -> {requested}")
+        self.current = current
+        self.requested = requested
 
 
 ALERT_SELECT = """
@@ -351,3 +364,181 @@ def get_latest_tracking_frame(
         (camera_id,),
     ).fetchone()
     return tracking_frame_to_dict(row) if row else None
+
+
+def fight_event_to_dict(row: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "schema_version": row["schema_version"],
+        "event_id": row["event_id"],
+        "camera_id": row["camera_id"],
+        "timestamp": _parse(row["observed_at"]),
+        "start_time": _parse(row["start_time"]),
+        "end_time": _parse(row["end_time"]),
+        "frame_id": row["frame_id"],
+        "confidence": row["confidence"],
+        "severity": row["severity"],
+        "status": row["status"],
+        "involved_track_ids": json.loads(row["involved_track_ids"]),
+        "bounding_boxes": json.loads(row["bounding_boxes"]),
+        "clip_url": row["clip_url"],
+        "snapshot_url": row["snapshot_url"],
+        "metadata": json.loads(row["metadata_json"]),
+        "received_at": _parse(row["received_at"]),
+        "reviewed_by": row["reviewed_by"],
+        "reviewed_at": _parse(row["reviewed_at"]),
+    }
+
+
+def insert_fight_event(
+    conn: sqlite3.Connection,
+    payload: FightEventCreate,
+    received_at: datetime,
+) -> bool:
+    """Store a fight event. Returns False when event_id already exists."""
+    camera = conn.execute(
+        "SELECT 1 FROM cameras WHERE camera_id = ? AND is_active = 1",
+        (payload.camera_id,),
+    ).fetchone()
+    if camera is None:
+        raise UnknownCamera(payload.camera_id)
+
+    metadata = (
+        payload.metadata.model_dump(mode="json")
+        if payload.metadata is not None
+        else None
+    )
+
+    try:
+        conn.execute(
+            """
+            INSERT INTO fight_events (
+                event_id, camera_id, schema_version, observed_at, start_time,
+                end_time, frame_id, confidence, severity, status,
+                involved_track_ids, bounding_boxes, clip_url, snapshot_url,
+                metadata_json, received_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                payload.event_id,
+                payload.camera_id,
+                payload.schema_version,
+                _iso(payload.timestamp),
+                _iso(payload.start_time) if payload.start_time else None,
+                _iso(payload.end_time) if payload.end_time else None,
+                payload.frame_id,
+                float(payload.confidence),
+                payload.severity,
+                payload.status,
+                json.dumps(payload.involved_track_ids, ensure_ascii=False),
+                json.dumps(
+                    [box.model_dump(mode="json") for box in payload.bounding_boxes],
+                    ensure_ascii=False,
+                ),
+                payload.clip_url,
+                payload.snapshot_url,
+                json.dumps(metadata, ensure_ascii=False),
+                _iso(received_at),
+            ),
+        )
+        conn.commit()
+    except sqlite3.IntegrityError:
+        conn.rollback()
+        return False
+    return True
+
+
+def get_fight_event(
+    conn: sqlite3.Connection, event_id: str
+) -> dict[str, Any] | None:
+    row = conn.execute(
+        "SELECT * FROM fight_events WHERE event_id = ?", (event_id,)
+    ).fetchone()
+    return fight_event_to_dict(row) if row else None
+
+
+def list_fight_events(
+    conn: sqlite3.Connection,
+    *,
+    camera_id: str | None = None,
+    status: str | None = None,
+    severity: str | None = None,
+    min_confidence: float | None = None,
+    from_ts: datetime | None = None,
+    to_ts: datetime | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> tuple[list[dict[str, Any]], int]:
+    clauses: list[str] = []
+    params: list[Any] = []
+
+    if camera_id:
+        clauses.append("f.camera_id = ?")
+        params.append(camera_id)
+    if status:
+        clauses.append("f.status = ?")
+        params.append(status)
+    if severity:
+        clauses.append("f.severity = ?")
+        params.append(severity)
+    if min_confidence is not None:
+        clauses.append("f.confidence >= ?")
+        params.append(min_confidence)
+    if from_ts is not None:
+        clauses.append("f.observed_at >= ?")
+        params.append(_iso(from_ts))
+    if to_ts is not None:
+        clauses.append("f.observed_at <= ?")
+        params.append(_iso(to_ts))
+
+    where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+
+    total = conn.execute(
+        "SELECT COUNT(*) AS n FROM fight_events f" + where, params
+    ).fetchone()["n"]
+
+    rows = conn.execute(
+        "SELECT f.* FROM fight_events f"
+        + where
+        + " ORDER BY f.observed_at DESC, f.received_at DESC LIMIT ? OFFSET ?",
+        [*params, limit, offset],
+    ).fetchall()
+
+    return [fight_event_to_dict(row) for row in rows], total
+
+
+def update_fight_event_review(
+    conn: sqlite3.Connection,
+    *,
+    event_id: str,
+    status: str,
+    reviewed_by: str | None = None,
+    note: str | None = None,
+    changed_at: datetime | None = None,
+) -> dict[str, Any]:
+    row = conn.execute(
+        "SELECT status FROM fight_events WHERE event_id = ?", (event_id,)
+    ).fetchone()
+    if row is None:
+        raise FightNotFound(event_id)
+    if row["status"] != "active":
+        raise InvalidFightTransition(row["status"], status)
+
+    actor = reviewed_by or "demo-operator"
+    reviewed_at = _iso(changed_at or datetime.now(timezone.utc))
+
+    cursor = conn.execute(
+        """
+        UPDATE fight_events
+           SET status = ?, reviewed_by = ?, reviewed_at = ?, review_note = ?
+         WHERE event_id = ? AND status = 'active'
+        """,
+        (status, actor, reviewed_at, note, event_id),
+    )
+    if cursor.rowcount == 0:
+        conn.rollback()
+        raise InvalidFightTransition(row["status"], status)
+    conn.commit()
+
+    updated = get_fight_event(conn, event_id)
+    assert updated is not None
+    return updated

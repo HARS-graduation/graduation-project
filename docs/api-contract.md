@@ -508,9 +508,9 @@ IDs and bounding boxes unchanged.
 ## 10. Fight events (F3.1 contract)
 
 Fight events are first-class detection events with their own lifecycle, review
-state and live alert stream. This section defines the contract. The FastAPI
-routes and database tables are intentionally not implemented in F3.1; they belong
-to the follow-up implementation tasks.
+state and live alert stream. Ingestion and persistence are implemented by the
+F4 tasks; the list, review and live WebSocket routes described below are the
+remaining follow-up work.
 
 The standalone schema is [`api/fight.schema.json`](../api/fight.schema.json). It
 is Draft 2020-12 and uses the same error envelope and authentication rules as the
@@ -673,7 +673,9 @@ Updates the review state. The operator identity is taken from the optional
 | `note` | string <= 500 or `null` | no | Review note stored with the decision |
 
 The response is the updated `FightEventOut`; the server sets `reviewed_by` and
-`reviewed_at`. A review update also pushes a `fight_update` WebSocket envelope.
+`reviewed_at`. Only an `active` event can be reviewed: `confirmed`, `dismissed`
+and `resolved` are final states. A review update also pushes a `fight_update`
+WebSocket envelope.
 
 | Status | Code | When |
 | --- | --- | --- |

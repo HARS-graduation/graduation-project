@@ -99,14 +99,14 @@ def main() -> int:
     tables = {row[0] for row in cur.fetchall()}
     core_tables = {
         "sites", "users", "cameras", "camera_links", "alerts",
-        "alert_actions", "camera_health_events",
+        "alert_actions", "camera_health_events", "fight_events",
     }
     phase2_tables = {
         "recording_segments", "tracked_persons", "person_tracks",
         "site_settings", "audit_log",
     }
     assert core_tables <= tables, core_tables - tables
-    ok(f"7 core tables created ({len(core_tables)})")
+    ok(f"8 core tables created ({len(core_tables)})")
     assert phase2_tables <= tables, phase2_tables - tables
     ok(f"5 phase-2 tables created ({len(phase2_tables)})")
 
@@ -213,6 +213,40 @@ def main() -> int:
     ok("set_camera_status() rejects an unknown camera")
 
     cur.execute(
+        """INSERT INTO fight_events
+               (event_id, camera_id, observed_at, confidence, severity, status,
+                involved_track_ids, bounding_boxes, metadata_json)
+           VALUES ('fight-cam-001-20261212T001500Z', 'CAM-001', now(), 0.940,
+                   'high', 'active', '[7, 12]'::jsonb, '[]'::jsonb,
+                   '{"model_name": "fight-lstm-v2"}'::jsonb)"""
+    )
+    ok("a fight event can be stored")
+
+    expect_error(
+        cur,
+        """INSERT INTO fight_events
+               (event_id, camera_id, observed_at, confidence, severity)
+           VALUES ('fight-cam-001-20261212T001500Z', 'CAM-001', now(), 0.800, 'low')""",
+    )
+    ok("a duplicate fight event_id is rejected")
+
+    expect_error(
+        cur,
+        """INSERT INTO fight_events
+               (event_id, camera_id, observed_at, confidence, severity)
+           VALUES ('fight-cam-002-20261212T002230Z', 'CAM-002', now(), 1.400, 'low')""",
+    )
+    ok("a fight confidence outside [0,1] is rejected")
+
+    expect_error(
+        cur,
+        """INSERT INTO fight_events
+               (event_id, camera_id, observed_at, confidence, severity)
+           VALUES ('fight-cam-003-20261212T003045Z', 'CAM-003', now(), 0.700, 'extreme')""",
+    )
+    ok("an unknown fight severity is rejected")
+
+    cur.execute(
         """INSERT INTO tracked_persons (global_id, first_seen_at, last_seen_at,
                                         first_camera_id, last_camera_id)
            VALUES ('GID-000001', now() - interval '5 minutes', now(), 'CAM-001', 'CAM-002')"""
@@ -257,6 +291,10 @@ def main() -> int:
         "alert_actions_event_idx",
         "camera_health_camera_time_idx",
         "recording_segments_camera_time_idx",
+        "fight_events_camera_time_idx",
+        "fight_events_time_idx",
+        "fight_events_status_time_idx",
+        "fight_events_severity_time_idx",
     ):
         assert name in indexes, name
     ok("all dashboard indexes exist")

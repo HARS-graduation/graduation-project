@@ -85,6 +85,40 @@ CREATE TABLE IF NOT EXISTS tracking_frames (
 CREATE INDEX IF NOT EXISTS tracking_frames_camera_time_idx
     ON tracking_frames (camera_id, observed_at DESC);
 
+CREATE TABLE IF NOT EXISTS fight_events (
+    event_id            TEXT PRIMARY KEY,
+    camera_id           TEXT NOT NULL REFERENCES cameras(camera_id) ON DELETE CASCADE,
+    schema_version      TEXT NOT NULL DEFAULT '1.0',
+    observed_at         TEXT NOT NULL,
+    start_time          TEXT,
+    end_time            TEXT,
+    frame_id            INTEGER CHECK (frame_id IS NULL OR frame_id >= 0),
+    confidence          REAL NOT NULL CHECK (confidence BETWEEN 0 AND 1),
+    severity            TEXT NOT NULL
+                        CHECK (severity IN ('low', 'medium', 'high', 'critical')),
+    status              TEXT NOT NULL DEFAULT 'active'
+                        CHECK (status IN ('active', 'confirmed', 'dismissed', 'resolved')),
+    involved_track_ids  TEXT NOT NULL DEFAULT '[]',
+    bounding_boxes      TEXT NOT NULL DEFAULT '[]',
+    clip_url            TEXT,
+    snapshot_url        TEXT,
+    metadata_json       TEXT NOT NULL DEFAULT '{}',
+    received_at         TEXT NOT NULL,
+    reviewed_by         TEXT,
+    reviewed_at         TEXT,
+    review_note         TEXT,
+    CHECK (reviewed_by IS NULL OR reviewed_at IS NOT NULL)
+);
+
+CREATE INDEX IF NOT EXISTS fight_events_camera_time_idx
+    ON fight_events (camera_id, observed_at DESC);
+CREATE INDEX IF NOT EXISTS fight_events_time_idx
+    ON fight_events (observed_at DESC);
+CREATE INDEX IF NOT EXISTS fight_events_status_time_idx
+    ON fight_events (status, observed_at DESC);
+CREATE INDEX IF NOT EXISTS fight_events_severity_time_idx
+    ON fight_events (severity, observed_at DESC);
+
 CREATE TABLE IF NOT EXISTS alert_actions (
     action_id     INTEGER PRIMARY KEY AUTOINCREMENT,
     event_id      TEXT NOT NULL REFERENCES alerts(event_id) ON DELETE CASCADE,
@@ -149,11 +183,20 @@ def init_db(db_path: Path | str, seed_demo_cameras: bool = True) -> None:
     conn = connect(db_path)
     try:
         conn.executescript(SCHEMA_SQL)
+        _ensure_fight_event_columns(conn)
         if seed_demo_cameras:
             _seed_cameras(conn)
         conn.commit()
     finally:
         conn.close()
+
+
+def _ensure_fight_event_columns(conn: sqlite3.Connection) -> None:
+    columns = {
+        row["name"] for row in conn.execute("PRAGMA table_info(fight_events)")
+    }
+    if "review_note" not in columns:
+        conn.execute("ALTER TABLE fight_events ADD COLUMN review_note TEXT")
 
 
 def _seed_cameras(conn: sqlite3.Connection) -> None:
