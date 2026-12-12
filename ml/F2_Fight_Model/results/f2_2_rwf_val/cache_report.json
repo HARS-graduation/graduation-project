@@ -1,0 +1,20 @@
+{
+  "input_csv": "/content/clips_rwf_split.csv",
+  "rows_in": 1976,
+  "cached": 1976,
+  "failed": 0,
+  "failures": [],
+  "skipped": 0,
+  "skipped_by_label": {
+    "fight": 0,
+    "non_fight": 0
+  },
+  "quality_short_side": 240,
+  "black_borders_cut": 800,
+  "black_borders_cut_by_label": {
+    "fight": 305,
+    "non_fight": 495
+  },
+  "seconds": 2647.0,
+  "mean_seconds_per_clip": 2.678
+}

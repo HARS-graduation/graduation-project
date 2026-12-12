@@ -1,0 +1,6 @@
+# F2.2 clip input. Colab already has all of these; torch is only needed for the DataLoader check.
+numpy>=1.24
+opencv-python>=4.8   # Colab has it already; headless would clash with it
+pytest>=7
+# optional: pose-based approach only (F1.5 decides)
+# ultralytics==8.4.224

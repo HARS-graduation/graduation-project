@@ -1,0 +1,7 @@
+feature,source_auc,source_gap,model_eval_auc,model_eval_gap,model_train_auc,model_train_gap
+height,0.749,0.249,0.5,0.0,0.5,0.0
+width,0.733,0.233,0.5,0.0,0.5,0.0
+black_border,0.289,0.211,0.5,0.0,0.5,0.0
+sharpness,0.228,0.272,0.454,0.046,0.437,0.063
+brightness,0.689,0.189,0.488,0.012,0.503,0.003
+contrast,0.405,0.095,0.577,0.077,0.524,0.024
